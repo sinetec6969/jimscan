@@ -22,7 +22,9 @@ function jimHead() {
 // Cache-busting token for CSS/JS: changes whenever the files change on deploy.
 function jimAssetVer() {
 	global $wwwroot, $asdir;
-	$t = @filemtime("$wwwroot/$asdir/css/jimscan.css") ^ @filemtime("$wwwroot/$asdir/js/jimscan.js");
+	$t = 0;
+	foreach(['css/jimscan.css', 'js/jimscan.js', 'css/main.css'] as $f)
+		$t = max($t, (int)@filemtime("$wwwroot/$asdir/$f"));
 	return dechex($t ?: 1);
 }
 

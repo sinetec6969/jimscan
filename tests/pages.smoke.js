@@ -1,0 +1,77 @@
+// Render smoke test: runs the real page scripts in Node with a minimal DOM stub against a running JimScan.
+// Usage: node tests/pages.smoke.js http://127.0.0.1:8099/jimscan
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const BASE = process.argv[2] || 'http://127.0.0.1/jimscan';
+const origin = new URL(BASE).origin;
+
+function makeDom(ids, data = {}) {
+	const els = {};
+	const el = id => els[id] ??= {id, innerHTML: '', textContent: '', value: '', checked: true, hidden: false,
+		dataset: data[id] || {}, options: [], className: '', listeners: {},
+		addEventListener(t, f) { (this.listeners[t] ??= []).push(f); },
+		insertAdjacentHTML(_, h) { this.innerHTML += h; }, appendChild() {}, append() {}};
+	ids.forEach(el);
+	const document = {
+		documentElement: {dataset: {}},
+		getElementById: el,
+		querySelector: sel => sel === 'a.logo' ? {getAttribute: () => new URL(BASE).pathname + '/'} : null,
+		querySelectorAll: () => [],
+		createElement: () => el('_tmp' + Math.random()),
+		addEventListener: () => {},
+		body: {appendChild() {}},
+	};
+	return {els, document};
+}
+
+async function run(name, scripts, ids, data, waitMs, check) {
+	const {els, document} = makeDom(ids, data);
+	const errors = [];
+	const ctx = {document, console, URLSearchParams, Intl, Date, Math, JSON, Object, Array, Number, String, Promise, Set, Error,
+		localStorage: {getItem: () => null, setItem() {}}, matchMedia: () => ({matches: false}), location: {search: ''},
+		setTimeout, clearTimeout, setInterval: () => 0, confirm: () => false, alert() {},
+		fetch: (u, o) => fetch(u.startsWith('/') ? origin + u : u, o).catch(e => { errors.push(String(e)); throw e; })};
+	ctx.window = ctx;
+	ctx.globalThis = ctx;
+	vm.createContext(ctx);
+	process.on('unhandledRejection', e => errors.push(String(e)));
+	for(const s of scripts)
+		vm.runInContext(fs.readFileSync(path.join(__dirname, '..', s), 'utf8'), ctx, {filename: s});
+	await new Promise(r => setTimeout(r, waitMs));
+	const problems = check(els);
+	if(errors.length || problems.length) {
+		console.log(`FAIL ${name}:`, [...errors, ...problems].join(' | '));
+		process.exitCode = 1;
+	} else console.log(`ok ${name}`);
+	return els;
+}
+
+(async () => {
+	const nets = await run('nets page renders', ['js/jimscan.js', 'js/netsched.js', 'js/nets.js'],
+		['netsPage', 'clock', 'showUnverified', 'onNow', 'upNext', 'week', 'weekLabel', 'netsFoot'],
+		{netsPage: {localnode: '67260', canconnect: 'false'}}, 4000, els => {
+			const p = [];
+			if(!els.clock.textContent) p.push('clock empty');
+			if(!/class="card/.test(els.upNext.innerHTML)) p.push('no Up next cards');
+			if((els.week.innerHTML.match(/<tr/g) || []).length < 20) p.push('weekly grid too short');
+			if(!/26 nets/.test(els.netsFoot.innerHTML)) p.push('footer count');
+			if(/Monitor/.test(els.upNext.innerHTML)) p.push('connect buttons shown without permission');
+			return p;
+		});
+	console.log('   clock:', nets.clock.textContent, '| week rows:', (nets.week.innerHTML.match(/<tr/g) || []).length - 1,
+		'| first up next:', (nets.upNext.innerHTML.match(/<h3>([^<]+)/) || [])[1], (nets.upNext.innerHTML.match(/<strong>([^<]+)/) || [])[1]);
+	const st = await run('status page renders', ['js/jimscan.js', 'js/status.js'],
+		['statusPage', 'overall', 'statusAge', 'statusErr', 'statusCards', 'favsSel', 'favsSummary', 'favsHealth'],
+		{}, 8000, els => {
+			const p = [];
+			if((els.statusCards.innerHTML.match(/class="card"/g) || []).length !== 6) p.push('expected 6 status cards: ' + els.statusErr.innerHTML);
+			if(!/<table/.test(els.favsHealth.innerHTML)) p.push('no favorites health table: ' + els.favsHealth.innerHTML);
+			return p;
+		});
+	console.log('   overall:', st.overall.textContent, '|', st.statusAge.textContent, '| favs:', st.favsSummary.textContent);
+	for(const m of st.statusCards.innerHTML.matchAll(/<h3 class="grow">([^<]+)<\/h3><span class="pill (\w+)">/g))
+		console.log(`   card ${m[1]}: ${m[2]}`);
+	process.exit(process.exitCode || 0); // page timers keep running otherwise
+})();

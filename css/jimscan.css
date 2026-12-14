@@ -51,10 +51,11 @@ padding-top:calc(10px + env(safe-area-inset-top));
 background:color-mix(in srgb, var(--surface) 92%, transparent);
 backdrop-filter:blur(8px);
 border-bottom:1px solid var(--border);
-border-radius:0; font-size:14px; color:var(--muted);
+border-radius:0; font-size:0; color:var(--muted); /* font-size:0 hides upstream's bare " | " separators */
 text-align:left;
 }
 header + br { display:none; }
+header > * { font-size:14px; }
 a.logo { font-size:18px; font-weight:700; color:var(--text) !important; letter-spacing:.3px; }
 a.logo::before { content:"\25C9"; color:var(--accent); margin-right:6px; }
 header small { color:var(--muted); }
