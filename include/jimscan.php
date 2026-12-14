@@ -82,3 +82,65 @@ function jimSaveSecrets($s) {
 	chmod($tmp, 0640);
 	return rename($tmp, $f);
 }
+
+// Public node stats from stats.allstarlink.org with a per-node file cache.
+// Returns [node => stats|null]. At most $maxFetch network requests per call (300 ms apart);
+// nodes that could not be refreshed return their last cached value, if any.
+function jimNodeStats($nodes, $ttl=120, $maxFetch=4) {
+	$dir = JIM_DATADIR . '/cache/nodestats';
+	if(!is_dir($dir))
+		@mkdir($dir, 02775, true);
+	$out = [];
+	$fetched = 0;
+	foreach($nodes as $n) {
+		$n = (string)$n;
+		if(!ctype_digit($n))
+			continue;
+		$f = "$dir/$n.json";
+		$c = is_file($f) ? json_decode(file_get_contents($f), true) : null;
+		if((!$c || time() - ($c['fetched'] ?? 0) > $ttl) && $fetched < $maxFetch) {
+			if($fetched)
+				usleep(300000);
+			$fetched++;
+			$fresh = jimFetchNodeStats($n);
+			if($fresh) {
+				$c = $fresh;
+				@file_put_contents("$f.tmp", json_encode($c));
+				@rename("$f.tmp", $f);
+			}
+		}
+		$out[$n] = $c;
+	}
+	return $out;
+}
+
+function jimFetchNodeStats($n) {
+	$ctx = stream_context_create(['http' => ['timeout' => 8, 'user_agent' => 'JimScan/0.1 (AllScan fork)',
+		'ignore_errors' => true]]);
+	$raw = @file_get_contents("https://stats.allstarlink.org/api/stats/$n", false, $ctx);
+	$d = $raw ? json_decode($raw, true) : null;
+	if(!is_array($d) || empty($d['stats']))
+		return null;
+	$s = $d['stats'];
+	$data = $s['data'] ?? [];
+	$up = (float)($data['apprptuptime'] ?? 0);
+	$tx = (float)($data['totaltxtime'] ?? 0);
+	return [
+		'fetched' => time(),
+		'updated' => isset($s['updated_at']) ? strtotime($s['updated_at']) : 0,
+		'linked' => is_array($data['linkedNodes'] ?? null) ? count($data['linkedNodes']) : 0,
+		'keyed' => !empty($data['keyed']),
+		'tx_pct' => $up ? round(100 * $tx / $up, 1) : null,
+	];
+}
+
+// Same classification as allscan-favorites/check_nodes.py
+function jimClassify($s, $inAstdb=true) {
+	if(!$inAstdb)
+		return 'RETIRED';
+	if(!$s)
+		return 'UNKNOWN';
+	if(!$s['updated'] || time() - $s['updated'] > 86400)
+		return 'REGISTERED';
+	return ($s['tx_pct'] !== null && $s['tx_pct'] >= 1.0) ? 'ACTIVE' : 'QUIET';
+}
