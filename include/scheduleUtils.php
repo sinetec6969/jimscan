@@ -6,13 +6,13 @@
 // server user's crontab. An admin enables/disables the scheduler with the 'Scheduled Connects'
 // cfg on the Cfgs page, which also adds/removes that cron entry. Disabled by default.
 
-define('SCHED_FILE', '/etc/allscan/schedule.json');
+define('SCHED_FILE', '/etc/jimscan/schedule.json'); // JimScan
 // Written by runSchedule.php each time it runs. Used by the UI to detect a missing cron entry
-define('SCHED_HEARTBEAT', '/etc/allscan/schedule.heartbeat');
+define('SCHED_HEARTBEAT', '/etc/jimscan/schedule.heartbeat'); // JimScan
 define('SCHED_MAX_ENTRIES', 50);
 // Activity lines appended by runSchedule.php. astapi/server.php forwards new lines to the
 // browser's status message box
-define('SCHED_ACTIVITY', '/etc/allscan/schedule.activity');
+define('SCHED_ACTIVITY', '/etc/jimscan/schedule.activity'); // JimScan
 define('SCHED_ACTIVITY_MAXLINES', 200);
 
 $schedActions = [
@@ -163,7 +163,7 @@ function schedActivity($text) {
 // ---- Cron entry management ----
 // The runner is called once per minute from the crontab of the user these functions run as
 // (the web server user when called from the web UI). It does not need root.
-define('SCHED_LOG', '/etc/allscan/schedule.log');
+define('SCHED_LOG', '/etc/jimscan/schedule.log'); // JimScan
 
 function schedRunnerPath() {
 	return realpath(__DIR__ . '/../_tools/runSchedule.php');

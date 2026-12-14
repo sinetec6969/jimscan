@@ -2,6 +2,7 @@
 // AllScan main includes & common functions
 // Author: David Gleason - AllScan.info
 $AllScanVersion = "v1.09";
+$JimScanVersion = "v0.1"; // JimScan
 require_once('Html.php');
 require_once('logUtils.php');
 require_once('timeUtils.php');
@@ -11,6 +12,7 @@ require_once('dbUtils.php');
 require_once('DB.php');
 require_once('UserModel.php');
 require_once('CfgModel.php');
+require_once('jimscan.php'); // JimScan: nav, CSS and shared helpers
 
 // API functions
 define('GET_CPU_TEMP', 'getCpuTemp');
@@ -36,7 +38,7 @@ $asdir = '';	// eg. allscan
 $subdir = '';	// eg. '' or user
 $relpath = '';	// eg. allscan or allscan/user
 $urlbase = '';	// eg. /allscan (prepended to url paths eg. <img src=\"$urlbase/AllScan.png\">)
-$asdbdir = '/etc/allscan';
+$asdbdir = '/etc/jimscan'; // JimScan: own data dir
 $asdbfile = '';
 $asdbfile2 = $asdbdir . '/asdb.txt';
 
@@ -67,17 +69,17 @@ function htmlInit($title) {
 	echo $html->htmlOpen($title)
 		.	"<link href=\"$urlbase/css/main.css\" rel=\"stylesheet\" type=\"text/css\">" . NL
 		.	"<link href=\"$urlbase/favicon.ico\" rel=\"icon\" type=\"image/x-icon\">" . NL
-		.	'<meta name="viewport" content="width=device-width, initial-scale=0.6">' . NL
+		.	jimHead() // JimScan: modern CSS, viewport, PWA manifest
 		.	"<script src=\"$urlbase/js/main.js\"></script>" . NL
 		.	'</head>' . NL;
 }
 
 function pageInit($onload='', $showHdrLinks=true, $showUpdateLink=false) {
-	global $html, $AllScanVersion, $gCfg, $urlbase, $title, $title2, $userCnt;
+	global $html, $AllScanVersion, $JimScanVersion, $gCfg, $urlbase, $title, $title2, $userCnt;
 	// Return now if not called from an HTML context
 	if(!isset($html))
 		return;
-	htmlInit('AllScan - AllStarLink Favorites Management & Scanning');
+	htmlInit('JimScan - AllStarLink Scanning, Nets & Logbook'); // JimScan
 	// Load Title cfgs
 	if(checkTitleCfgs()) {
 		$title2 = $title = $gCfg[call] . ' ' . $gCfg[location];
@@ -89,11 +91,13 @@ function pageInit($onload='', $showHdrLinks=true, $showUpdateLink=false) {
 	}
 	// Output header
 	$hdr = $lnk = [];
-	$ver = " <small>$AllScanVersion</small>";
+	// JimScan: brand, upstream-release flag (no link to AllScan's installer), page nav
+	$ver = " <small title=\"based on AllScan $AllScanVersion\">$JimScanVersion</small>";
 	if($showUpdateLink)
-		$ver .= $html->a('https://github.com/davidgsd/AllScan#install--update',	null, '&#09889;');
-	$hdr[] = $html->a("$urlbase/", null, 'AllScan', 'logo') . $ver;
+		$ver .= ' <span class="upstream-flag" title="New upstream AllScan release: merge it into JimScan">&#09889;</span>';
+	$hdr[] = $html->a("$urlbase/", null, 'JimScan', 'logo') . $ver;
 	$lnk[] = $html->a(getScriptName(), null, $title, 'title');
+	$lnk = array_merge($lnk, jimNavLinks());
 	if($showHdrLinks && $userCnt)
 		$lnk = array_merge($lnk, getHdrLinks());
 	$hdr[] = implode(" | \n", $lnk);
@@ -704,7 +708,7 @@ function redirect($path='') {
 
 function asDir($local=true) {
 	global $wwwroot, $asdir;
-	return $local ? ($wwwroot . '/' . $asdir . '/') : '/etc/allscan/';
+	return $local ? ($wwwroot . '/' . $asdir . '/') : '/etc/jimscan/'; // JimScan
 }
 
 function asExit($errMsg=null) {

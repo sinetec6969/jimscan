@@ -421,7 +421,7 @@ function checkUpdate() {
 	$vl = (float)trim($vl);
 	$vr = (float)trim($vr);
 	if($vl != $vr) {
-		$msg[] = "AllScan v$vr is now available, click the Update link for more info.";
+		$msg[] = "Upstream AllScan v$vr is available. Merge it into JimScan: see JIMSCAN.md (git fetch upstream && git merge upstream/main)."; // JimScan
 		return true;
 	}
 	return false;

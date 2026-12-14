@@ -24,7 +24,7 @@ define('schedulerEnabled', 14);
 // Global Cfgs Default Values
 $gCfgDef = [
 	publicPermission => PERMISSION_READ_ONLY,
-	favsIniLoc => ['favorites.ini', '../supermon/favorites.ini', '/etc/allscan/favorites.ini'],
+	favsIniLoc => ['favorites.ini', '../supermon/favorites.ini', '/etc/jimscan/favorites.ini'], // JimScan
 	call => '',
 	location => '',
 	title => '',

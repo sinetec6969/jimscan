@@ -1,0 +1,14 @@
+{
+  "name": "JimScan",
+  "short_name": "JimScan",
+  "description": "AllStarLink scanning, nets, status and logbook for KR4BPW",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0f1122",
+  "theme_color": "#14162b",
+  "icons": [
+    { "src": "img/jimscan-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "img/jimscan-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
