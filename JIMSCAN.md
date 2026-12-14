@@ -39,11 +39,10 @@ sudo ./deploy.sh
 
 It never touches Asterisk, AMI, the SHARI or the network.
 
-**First run:** open `/jimscan/` and create the admin account (it's separate from AllScan's). Then copy your favorites lists:
+**First run:** open `/jimscan/` and create the admin account (it's separate from AllScan's). Then install the favorites lists:
 ```
-sudo cp -a /var/www/html/allscan/favorites*.ini /var/www/html/jimscan/
+cd ~/projects/allscan-favorites && sudo ./install.sh /var/www/html/jimscan
 ```
-(or rebuild them with `~/projects/allscan-favorites/install.sh`.)
 
 ## Merging AllScan updates
 
