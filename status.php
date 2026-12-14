@@ -14,6 +14,7 @@ $user = $userModel->validate();
 if(!readOk())
 	redirect('user/');
 pageInit();
+$colorKey = jimColorKey('status');
 echo <<<HTML
 <main class="jim" id="statusPage">
 <div class="toolbar">
@@ -29,6 +30,7 @@ echo <<<HTML
   <span class="muted" id="favsSummary"></span>
 </div>
 <div class="tablewrap" id="favsHealth"></div>
+{$colorKey}
 </main>
 <script src="$urlbase/js/status.js" defer></script>
 HTML;

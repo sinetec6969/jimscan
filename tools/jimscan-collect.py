@@ -5,17 +5,26 @@ and writes /run/jimscan/status.json for the web page (which then needs no extra 
 Run by jimscan-collect.timer every 30 s. Network checks (internet reachability, this node's public stats)
 run at most every NET_INTERVAL seconds and are carried forward between runs.
 
+It also keeps the shared stats.allstarlink.org cache (/etc/jimscan/cache/asl) warm for the nodes in the
+favorites lists and nets.json, so the Scan, Nets and Status pages open with their stats already filled in.
+That is gentle: at most WARM_PER_RUN requests a run (6 a minute), only for entries older than WARM_MAX_AGE,
+and none while a JimScan page is itself fetching stats (ASL allows about 30 requests a minute per address).
+
   jimscan-collect.py            write the status file
   jimscan-collect.py --print    print JSON to stdout instead (for testing; some checks need root)
 """
-import json, os, re, shutil, socket, subprocess, sys, time, urllib.request
+import glob, json, os, re, shutil, socket, subprocess, sys, time, urllib.error, urllib.request
 
 OUT = "/run/jimscan/status.json"
 NET_INTERVAL = 300
 SERVICES = ["asterisk", "apache2", "allmon3", "tailscaled", "asl3-update-astdb.timer", "avahi-daemon"]
 USB_DEVICES = {"0d8c:0012": "SHARI audio (CM108B)", "1a86:7523": "SHARI serial (CH340)"}
 ASTDB = "/var/lib/asterisk/astdb.txt"
-UA = "JimScan-collector/0.1"
+UA = "JimScan-collector/0.1.1"
+WEB_DIR = "/var/www/html/jimscan"
+ASL_CACHE = "/etc/jimscan/cache/asl"
+WARM_PER_RUN = 3
+WARM_MAX_AGE = 600
 
 
 def run(cmd, timeout=5):
@@ -171,6 +180,81 @@ def network(node, prev):
     return n
 
 
+def warm_nodes():
+    """Unique public node numbers from the favorites lists (not the upstream sample) and nets.json."""
+    nodes = []
+    for f in sorted(glob.glob(WEB_DIR + "/favorites*.ini")):
+        if f.endswith("favorites-Sample.ini"):
+            continue
+        for line in read(f).splitlines():
+            if line.lstrip().startswith("cmd"):
+                m = re.search(r"[0-9]{4,8}", line)  # same rule as api/favhealth.php
+                if m:
+                    nodes.append(m.group(0))
+    try:
+        with open(WEB_DIR + "/data/nets.json") as fh:
+            nets = json.load(fh)
+        for net in (nets.get("nets") if isinstance(nets, dict) else nets) or []:
+            nodes += [str(x) for x in net.get("nodes", [])]
+    except (OSError, ValueError, AttributeError):
+        pass
+    seen, out = set(), []
+    for n in nodes:
+        if n.isdigit() and 2000 <= int(n) < 2000000 and n not in seen:
+            seen.add(n)
+            out.append(n)
+    return out
+
+
+def warm_cache():
+    if not os.path.isdir(ASL_CACHE):
+        return {"error": f"{ASL_CACHE} missing"}
+    now = time.time()
+    cache = {}
+    for f in glob.glob(ASL_CACHE + "/*.json"):
+        try:
+            with open(f) as fh:
+                c = json.load(fh)
+            cache[os.path.basename(f)[:-5]] = c
+        except (OSError, ValueError):
+            pass
+    nodes = warm_nodes()
+    res = {"nodes": len(nodes), "fresh": sum(1 for n in nodes if n in cache and now - cache[n].get("fetched", 0) <= WARM_MAX_AGE),
+           "refreshed": 0}
+    # A page fetched something in the last 20 s: it is using the request budget, so stay out of its way
+    if any(c.get("by") != "warm" and now - c.get("fetched", 0) < 20 for c in cache.values()):
+        res["skipped"] = "page active"
+        return res
+    stale = sorted((n for n in nodes if n not in cache or now - cache[n].get("fetched", 0) > WARM_MAX_AGE),
+                   key=lambda n: cache.get(n, {}).get("fetched", 0))[:WARM_PER_RUN]
+    for i, n in enumerate(stale):
+        if i:
+            time.sleep(1)
+        try:
+            req = urllib.request.Request(f"https://stats.allstarlink.org/api/stats/{n}", headers={"User-Agent": UA})
+            with urllib.request.urlopen(req, timeout=6) as r:
+                raw = r.read().decode("utf-8", "replace")
+            if not isinstance(json.loads(raw), dict):
+                continue
+        except urllib.error.HTTPError as e:
+            res["error"] = f"HTTP {e.code} for {n}"
+            if e.code == 429:
+                break
+            continue
+        except Exception as e:
+            res["error"] = f"{n}: {str(e)[:100]}"
+            continue
+        path = f"{ASL_CACHE}/{n}.json"
+        tmp = f"{path}.{os.getpid()}.tmp"
+        with open(tmp, "w") as fh:
+            json.dump({"fetched": int(time.time()), "by": "warm", "raw": raw}, fh)
+        os.chmod(tmp, 0o664)
+        os.replace(tmp, path)
+        res["refreshed"] += 1
+        res["fresh"] += 1
+    return res
+
+
 def main():
     to_stdout = "--print" in sys.argv
     prev = {}
@@ -190,6 +274,8 @@ def main():
         "asterisk": asterisk(node),
     }
     status["network"] = network(node, prev.get("network"))
+    if not to_stdout:
+        status["stats_cache"] = warm_cache()
     js = json.dumps(status, indent=1)
     if to_stdout:
         print(js)

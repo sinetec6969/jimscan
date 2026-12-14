@@ -141,6 +141,7 @@ if(empty($favList)) {
 
 // Show Favorites File select control
 showFavsSelect($favsFiles, $favsFile);
+echo jimColorKey('scan'); // JimScan: what the table colors mean
 
 // Status Messages div
 echo "<p id=\"scanmsg\"></p>";

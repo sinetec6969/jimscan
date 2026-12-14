@@ -16,7 +16,7 @@ License: GPLv3, same as AllScan. If you share JimScan, keep the license and the 
 |---|---|
 | Source (git) | `~/projects/jimscan` (branch `main`; AllScan tracked as remote `upstream`) |
 | Web app | `/var/www/html/jimscan/` → `http://<pi-name>.<your-tailnet>.ts.net/jimscan/` (tailnet) or `http://10.132.28.28/jimscan/` (LAN) |
-| Data | `/etc/jimscan/`: `jimscan.db` (users, settings, **logbook**, lookup cache), `secrets.ini` (QRZ login), `cache/`, schedules |
+| Data | `/etc/jimscan/`: `jimscan.db` (users, settings, **logbook**, lookup cache), `secrets.ini` (QRZ login), `cache/` (`asl/` node stats, `lookup/` callsigns), schedules |
 | Status snapshot | `/run/jimscan/status.json`, written every 30 s by `jimscan-collect.timer` (`/usr/local/lib/jimscan/jimscan-collect.py`) |
 | Access rule | `/etc/apache2/conf-available/jimscan.conf`: tailnet, home LAN (10.132.28.0/22) and localhost only |
 | Net schedule | `data/nets.json` |
@@ -101,7 +101,15 @@ Cards turn yellow (needs a look) or red (problem):
 | AllStarLink | registration unknown, node not seen by the stats server for 15+ min, node database 2+ days old | not registered |
 | Tailscale / Internet | | not running / DNS or stats.allstarlink.org unreachable |
 
-The collector is read-only and runs as root under systemd hardening (`ProtectSystem=strict`), so the web server needs no extra rights. It checks the internet and the public stats at most every 5 minutes. Favorites health checks at most 3 nodes per request, and re-checks each node at most every 15 minutes.
+The collector is read-only and runs as root under systemd hardening (`ProtectSystem=strict`), so the web server needs no extra rights. It checks the internet and the public stats at most every 5 minutes.
+
+### Node stats cache (why the Scan page fills in at once)
+
+Every stats.allstarlink.org lookup goes through one shared cache, `/etc/jimscan/cache/asl/<node>.json`:
+
+- **Scan page:** at page load, `api/favstats.php` fills the Keyed / Rx% / LCnt columns for every favorite already in the cache (up to 30 min old) in one request. AllScan's one-node-at-a-time loop (`stats/stats.php`) then keeps refreshing them, and it reuses any copy under 60 s old.
+- **Collector:** each 30 s run refreshes up to 3 cache entries older than 10 minutes, for the nodes in the favorites lists (not the sample) and `nets.json`. It skips the run while a page is fetching stats itself, and stops on a 429. That's at most 6 requests a minute; ASL allows about 30 per address.
+- **Status / Nets:** favorites health and the nets' live state read the same cache (up to 30 min and 2 min old) and fetch at most 3 or 4 missing nodes per request.
 
 ## Rollback / removal
 
@@ -119,4 +127,5 @@ AllScan is unaffected.
 
 - `node tests/netsched.test.js`: UTC, Pacific and Alaska nets across DST, weekday crossing, start dates, "on now" at a mocked time, `nets.json` validation.
 - `php tests/logbook.test.php [--online]`: validation, CRUD, search escaping, duplicate detection, ADIF/CSV round trips, imports, lookup (live HamDB with `--online`).
+- `node tests/favstats.smoke.js http://127.0.0.1/jimscan [cookie-jar] [favorites.ini]`: runs the real Scan page script and checks that the favorites table fills from the cache in one request.
 - `node tests/pages.smoke.js http://127.0.0.1/jimscan`: runs the real Nets and Status page scripts against a running JimScan and checks that they render (anonymous access, so Public Permission must be at least Read-Only).

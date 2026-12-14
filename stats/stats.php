@@ -35,8 +35,12 @@ foreach($nodes as $n) {
 	}
 	$error = '';
 	$retcode = 0;
-	$url = "http://stats.allstarlink.org/api/stats/$n";
-	$data = doWebRequest($url, null, $error, $retcode);
+	// JimScan: shared 60 s server-side cache (include/jimscan.php) instead of a direct request, so reloads,
+	// other tabs, the Status page and the background warmer reuse each other's results.
+	$r = jimAslStats($n, 60);
+	$data = $r['raw'];
+	$error = $r['error'];
+	$retcode = $r['code'];
 	if(!$data) {
 		sendData(['status' => "ASL stats $error", 'node' => $n, 'retcode' => $retcode], 'stats');
 		break;
@@ -51,7 +55,7 @@ foreach($nodes as $n) {
 	$time = $s->timeAgo ?? '-';
 	$uph = round($s->uptime/3600) . 'h';
 	$txh = round($s->txtime/3600) . 'h';
-	$s->ktf = secsToTimeUnits($s->keytime);
+	$s->ktf = isset($s->keytime) ? secsToTimeUnits($s->keytime) : '-'; // JimScan: keytime may be absent
 	// Data structure: event=stats; status=LogMsg; stats=statsStruct
 	$msg = "$n Act=$s->active $time $uph Tx=$s->keyed $txh $s->keyups/$s->kerchunks $s->txperday/d {$s->avgTx}s "
 		. "Rx%=$s->busyPct last=$s->ktf LCnt=$s->linkCnt WT=$s->wt";
@@ -60,37 +64,7 @@ foreach($nodes as $n) {
 
 exit();
 
-function parseStats($resp, $time) {
-	$s = new stdClass();
-	if(isset($resp->stats)) {
-		$stats = $resp->stats;
-		$s->node = $stats->node;
-		$data = $stats->data;
-		$s->uptime = $data->apprptuptime;
-		$s->keyups = $data->totalkeyups;
-		$s->txtime = $data->totaltxtime;
-		$s->kerchunks = $data->totalkerchunks;
-		$s->avgTx = ($s->txtime && $s->keyups) ? round($s->txtime/$s->keyups) : '-';
-		$s->txperday = ($s->uptime > 60 && $s->keyups) ? round($s->keyups/($s->uptime/86400)) : '-';
-		$s->busyPct = ($s->uptime > 60 && $s->txtime > 10) ? round(100 * $s->txtime / $s->uptime) : '-';
-		$s->linkCnt = _count($data->links);
-		$s->keyed = $data->keyed ? '1' : '0';
-		$s->keytime = $data->keytime;
-		$s->time = $data->time;
-		$s->timeAgo = max($time - $data->time, 0);
-		unset($data->linkedNodes);
-		$s->updated = strtotime($stats->updated_at);
-		unset($stats->user_node);
-	}
-	if(isset($resp->node)) {
-		$node = $resp->node;
-		$s->regtime = $node->regseconds;
-		$s->status = $node->Status;
-		$s->active = ($s->status === 'Active') ? '1' : '0';
-		$s->wt = $node->access_webtransceiver;
-	}
-	return $s;
-}
+// JimScan: parseStats() moved to include/jimscan.php (shared with api/favstats.php)
 
 function doWebRequest($url, $parms=null, &$error, &$retcode) {
 	//$httpCodes = [400 => 'Timeout', 403 => 'Forbidden', 404 => 'Error', 429 => 'Too Many Requests'];

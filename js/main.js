@@ -51,7 +51,44 @@ function asInit(url) {
 	window.addEventListener('online', handleOnlineEvent);
 	window.addEventListener('offline', handleOfflineEvent);
 	// Init ASL stats & API functions
-	statsTmr = setTimeout(getStats, 250);
+	// JimScan: fill the favorites table from the server-side cache first, then start the refresh loop
+	loadCachedStats();
+}
+
+// JimScan: one request for every favorite already in the shared stats cache (api/favstats.php), so the
+// Keyed / Rx% / LCnt columns appear at page load. The normal loop then starts at the first uncached node.
+function loadCachedStats() {
+	const nodes = favNodes();
+	if(!nodes.length) {
+		statsTmr = setTimeout(getStats, 250);
+		return;
+	}
+	post('api/favstats.php', {nodes: nodes.join(',')}, (status, text) => {
+		let have = new Set();
+		if(status == 200) {
+			try {
+				const r = JSON.parse(text);
+				for(const s of r.stats || []) {
+					applyFavStats(s, null);
+					have.add(String(s.node));
+				}
+			} catch(e) {}
+		}
+		const first = nodes.findIndex(n => !have.has(String(n)));
+		statsIdx = first < 0 ? 0 : first;
+		statsTmr = setTimeout(getStats, 250);
+	});
+}
+function favNodes() {
+	const nodes = [];
+	if(!ftbl)
+		return nodes;
+	for(let r = 1; r < ftbl.rows.length; r++) {
+		const node = ftbl.rows[r].cells[1].innerHTML;
+		if(node >= 2000 && node < 3000000)
+			nodes.push(node);
+	}
+	return nodes;
 }
 
 function initEventSrc() {
@@ -147,6 +184,16 @@ function handleStatsResponse(status, text) {
 	const s = data.stats;
 	if(!ftbl)
 		return;
+	const n = applyFavStats(s, data.status); // JimScan: row update moved into applyFavStats()
+	let tms = calcReqIntvl();
+	// Don't request stats for same node more than every ~30s
+	if(tms * n < 30000 && statsReqCnt >= 2 * n)
+		tms = 30000 / n;
+	statsTmr = setTimeout(getStats, tms);
+	statsErr = false;
+}
+// Show one node's stats in the Favorites table. statusMsg null = from the page-load cache (no scan message)
+function applyFavStats(s, statusMsg) {
 	const time = unixtime();
 	const n = ftbl.rows.length - 1;
 	for(let r = 1; r <= n; r++) {
@@ -155,28 +202,31 @@ function handleStatsResponse(status, text) {
 		if(node != s.node)
 			continue;
 		const {txd, ttd} = updateTxActivity(node, s, time);
-		// Highlight Fav#
-		if(c0)
-			c0.style.textDecoration = 'none';
-		c0 = cells[0];
-		c0.style.textDecoration = 'underline';
-		// Show stats
-		const txInfo = (s.keyed != 1 && txAvg[node]) ? (' Tx%=' + txAvg[node] + ' ' + txd + '/' + ttd) : '';
-		scanMsg(c0.innerHTML + ': ' + data.status + txInfo);
+		const cell0 = cells[0];
+		if(statusMsg !== null) {
+			// Highlight Fav#
+			if(c0)
+				c0.style.textDecoration = 'none';
+			c0 = cell0;
+			c0.style.textDecoration = 'underline';
+			// Show stats
+			const txInfo = (s.keyed != 1 && txAvg[node]) ? (' Tx%=' + txAvg[node] + ' ' + txd + '/' + ttd) : '';
+			scanMsg(c0.innerHTML + ': ' + statusMsg + txInfo);
+		}
 		//statMsg(c0.innerHTML + ': ' + resp.data.status + s2);
 		// Highlight # column red, {6-100%} -> 15%-30% lum
 		var lum;
 		if(txAvg[node] > 5) {
 			lum = convertRange(txAvg[node], 15, 29);
-			c0.style.backgroundColor = 'hsl(0,100%,'+lum+'%)';
+			cell0.style.backgroundColor = 'hsl(0,100%,'+lum+'%)';
 		} else if(s.ktf !== '-' && s.keytime < 300) {
 			lum = convertRange(100 - s.keytime/3, 15, 29);
-			c0.style.backgroundColor = 'hsl(0,100%,'+lum+'%)';
+			cell0.style.backgroundColor = 'hsl(0,100%,'+lum+'%)';
 		} else {
 			if(s.active == 1)
-				c0.style.backgroundColor = (s.wt == 1) ? 'hsl(150,50%,20%)' : 'hsl(150,50%,15%)';
+				cell0.style.backgroundColor = (s.wt == 1) ? 'hsl(150,50%,20%)' : 'hsl(150,50%,15%)';
 			else
-				c0.style.backgroundColor = 'transparent';
+				cell0.style.backgroundColor = 'transparent';
 		}
 		// Highlight Keyed column red, {3-50+%} -> 5%-30% lum
 		// The keyed, txAvg (diff between subsequent txtime vals), and keytime (time since node Rx last keyed)
@@ -201,12 +251,7 @@ function handleStatsResponse(status, text) {
 		txCnt[node] = s.keyups;
 		txTT[node] = s.txtime;
 	}
-	let tms = calcReqIntvl();
-	// Don't request stats for same node more than every ~30s
-	if(tms * n < 30000 && statsReqCnt >= 2 * n)
-		tms = 30000 / n;
-	statsTmr = setTimeout(getStats, tms);
-	statsErr = false;
+	return n;
 }
 // Calculate rolling avg Tx activity indication. Returns Tx count and time deltas
 function updateTxActivity(node, s, time) {

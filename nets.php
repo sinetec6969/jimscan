@@ -16,6 +16,7 @@ if(!readOk())
 $node = getAmiCfg($msg) ? $amicfg->node : '';
 
 pageInit();
+$colorKey = jimColorKey('nets');
 $canConnect = modifyOk() ? 'true' : 'false';
 echo <<<HTML
 <main class="jim" id="netsPage" data-localnode="$node" data-canconnect="$canConnect">
@@ -31,6 +32,7 @@ echo <<<HTML
 <h2>This week <span class="muted" style="font-weight:400" id="weekLabel"></span></h2>
 <div id="week" class="tablewrap"></div>
 <p class="muted" id="netsFoot"></p>
+{$colorKey}
 </main>
 <script src="$urlbase/js/netsched.js" defer></script>
 <script src="$urlbase/js/nets.js" defer></script>

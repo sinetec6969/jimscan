@@ -75,3 +75,11 @@ document.addEventListener('DOMContentLoaded', () => {
 		decorate(tb);
 	}
 });
+
+// Color keys: open by default, remember if the user closes one.
+document.querySelectorAll('details.colorkey').forEach(d => {
+	const k = 'jimscan.' + d.id;
+	if(localStorage.getItem(k) === 'closed')
+		d.open = false;
+	d.addEventListener('toggle', () => localStorage.setItem(k, d.open ? 'open' : 'closed'));
+});

@@ -2,7 +2,7 @@
 // AllScan main includes & common functions
 // Author: David Gleason - AllScan.info
 $AllScanVersion = "v1.09";
-$JimScanVersion = "v0.1"; // JimScan
+$JimScanVersion = "v0.1.1"; // JimScan
 require_once('Html.php');
 require_once('logUtils.php');
 require_once('timeUtils.php');
@@ -70,7 +70,7 @@ function htmlInit($title) {
 		.	"<link href=\"$urlbase/css/main.css\" rel=\"stylesheet\" type=\"text/css\">" . NL
 		.	"<link href=\"$urlbase/favicon.ico\" rel=\"icon\" type=\"image/x-icon\">" . NL
 		.	jimHead() // JimScan: modern CSS, viewport, PWA manifest
-		.	"<script src=\"$urlbase/js/main.js\"></script>" . NL
+		.	"<script src=\"$urlbase/js/main.js?v=" . jimAssetVer() . "\"></script>" . NL // JimScan: cache-bust
 		.	'</head>' . NL;
 }
 

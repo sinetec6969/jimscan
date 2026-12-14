@@ -23,7 +23,9 @@ for f in "$SRC"/data/*.json "$SRC"/manifest.webmanifest; do
 done
 
 echo "== Data dir $DATA"
-install -d -o root -g www-data -m 2775 "$DATA"
+install -d -o root -g www-data -m 2775 "$DATA" "$DATA/cache" "$DATA/cache/asl"
+# Shared stats.allstarlink.org cache: written by the web pages and by the collector (as root)
+rm -rf "$DATA/cache/nodestats"   # replaced by cache/asl in v0.1.1
 [ -f "$DATA/secrets.ini" ] && chgrp www-data "$DATA/secrets.ini" && chmod 660 "$DATA/secrets.ini"
 
 echo "== Files -> $DEST"
