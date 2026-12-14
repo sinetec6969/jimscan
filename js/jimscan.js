@@ -43,3 +43,35 @@ window.jim = {
 	},
 	esc: s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),
 };
+
+// Scan page: add a "Log" link to each connected node in the Connection Status table.
+// main.js rebuilds the table about twice a second, so links are re-added after each rebuild.
+document.addEventListener('DOMContentLoaded', () => {
+	const logLink = document.querySelector('header a[href$="/logbook.php"]');
+	const tables = document.querySelectorAll('table.grid[id^="table_"]');
+	if(!logLink || !tables.length)
+		return;
+	const decorate = tbody => {
+		for(const tr of tbody.rows) {
+			const c0 = tr.cells[0], info = tr.cells[1];
+			if(!c0 || !info || !c0.classList.contains('nodeNum') || info.querySelector('a.loglink'))
+				continue;
+			const node = c0.textContent.trim();
+			const call = (info.textContent.trim().split(/\s+/)[0] || '').toUpperCase();
+			const q = new URLSearchParams({node, via: 'AllStar'});
+			if(/^[A-Z0-9/]{3,15}$/.test(call) && /\d/.test(call) && /[A-Z]/.test(call))
+				q.set('call', call);
+			const a = document.createElement('a');
+			a.className = 'loglink';
+			a.href = `${logLink.getAttribute('href')}?${q}`;
+			a.textContent = '✎ Log';
+			a.title = `Log a contact with ${call || 'node ' + node}`;
+			info.append(' ', a);
+		}
+	};
+	for(const t of tables) {
+		const tb = t.tBodies[0];
+		new MutationObserver(() => decorate(tb)).observe(tb, {childList: true});
+		decorate(tb);
+	}
+});

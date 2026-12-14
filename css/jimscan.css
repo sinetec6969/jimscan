@@ -139,3 +139,16 @@ table tr th, table tr td { padding:5px 6px; font-size:13px; }
 --accent:#16856a; --accent2:#2f5fd0; --warn:#a77800; --bad:#c23b3b; --good:#1b8f52; --shadow:0 1px 6px rgba(20,25,60,.12);
 }
 }
+
+/* Logbook */
+.qso-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:6px 10px; }
+.qso-grid label { display:flex; flex-direction:column; font-size:12px; color:var(--muted); text-align:left; }
+.qso-grid label input, .qso-grid label select { width:auto; margin:2px 0 0; }
+.qso-grid label.wide { grid-column:1 / -1; }
+label.btn { display:inline-flex; align-items:center; }
+dialog.card { color:var(--text); max-width:min(720px, 94vw); }
+dialog::backdrop { background:rgba(0,0,0,.5); }
+.warnbox { border:1px solid var(--warn); color:var(--warn); border-radius:8px; padding:6px 10px; margin-top:8px; font-size:13px; }
+table.list td.actions { white-space:nowrap; }
+table.list td.actions button { min-height:28px; padding:3px 8px; }
+a.loglink { font-size:12px; margin-left:6px; padding:1px 7px; border:1px solid var(--border); border-radius:999px; white-space:nowrap; }

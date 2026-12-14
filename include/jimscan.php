@@ -144,3 +144,18 @@ function jimClassify($s, $inAstdb=true) {
 		return 'REGISTERED';
 	return ($s['tx_pct'] !== null && $s['tx_pct'] >= 1.0) ? 'ACTIVE' : 'QUIET';
 }
+
+// Logbook API bootstrap: logged-in user with Read/Modify+, CSRF header on POST. Returns LogModel.
+function jimLogInit() {
+	global $asdbfile;
+	if(!logbookOk())
+		jsonErr('Log in to use the logbook', 401);
+	if($_SERVER['REQUEST_METHOD'] === 'POST' && ($_SERVER['HTTP_X_JIMSCAN'] ?? '') !== '1')
+		jsonErr('Missing request header', 400);
+	require_once(__DIR__ . '/LogModel.php');
+	try {
+		return new LogModel($asdbfile);
+	} catch(Exception $e) {
+		jsonErr('Logbook DB error: ' . $e->getMessage(), 500);
+	}
+}
