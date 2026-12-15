@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Problem with plain AllScan (not JimScan)?
+    url: https://github.com/davidgsd/AllScan/issues
+    about: Issues in AllScan itself belong in the AllScan project.

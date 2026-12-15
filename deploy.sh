@@ -31,7 +31,7 @@ rm -rf "$DATA/cache/nodestats"   # replaced by cache/asl in v0.1.1
 echo "== Files -> $DEST"
 install -d -o root -g www-data -m 775 "$DEST"
 rsync -rlt --delete \
-  --exclude='.git/' --exclude='.gitignore' --exclude='docs/' --exclude='tools/' --exclude='conf/' \
+  --exclude='.git/' --exclude='.github/' --exclude='.gitignore' --exclude='docs/' --exclude='tools/' --exclude='conf/' \
   --exclude='deploy.sh' --exclude='*.md' --exclude='tests/' \
   --filter='P favorites*.ini' --filter='P astdb.txt' \
   "$SRC"/ "$DEST"/

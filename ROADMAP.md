@@ -1,0 +1,99 @@
+# JimScan roadmap
+
+Where JimScan is headed, roughly in order. Each milestone ends with a **Done when** line, so it's clear when it ships. Plans change with what users run into, so ideas and pushback are welcome in [issues](https://github.com/sinetec6969/jimscan/issues).
+
+**Ground rules for every milestone:**
+- Nothing connects, transmits, disconnects or changes the node unless a person sets it up and confirms it.
+- Directed nets are respected: anything automatic only *monitors*.
+- Polling stays gentle. stats.allstarlink.org allows about 30 requests a minute per address, and we stay well under that.
+- No build step and no heavy dependencies: PHP, plain JavaScript and CSS, and a small Python collector. It has to stay light on a Pi.
+- AllScan stays mergeable. New features go in new files.
+
+---
+
+## v0.3: Easy setup
+
+*Goal: another ham can install JimScan without editing code.*
+
+- **Settings page** (Admin only) for what is hard-coded today:
+  - radio interface USB IDs (`USB_DEVICES` in `tools/jimscan-collect.py`)
+  - display time zone (`TZ` in `js/nets.js`)
+  - home LAN ranges allowed to reach `/jimscan/` (`conf/jimscan-apache.conf`)
+  - which services appear on the Status page
+
+  The settings are saved to `/etc/jimscan/settings.json`, which the collector and pages read. The Apache access rule is still written by `deploy.sh` (it needs root), but from the saved settings, so nobody edits the conf file by hand.
+- **USB autodetect**: offer the radio interfaces found by `lsusb` (CM108/CM119 audio, CH340/FTDI serial) as one-click choices.
+- **One-line installer** (`install.sh`): checks for ASL3, Apache, PHP modules, Python 3 and rsync, clones the repo, asks the three settings questions, and runs `deploy.sh`.
+- **Uninstaller** that removes the app, the Apache rule and the collector, and asks before deleting `/etc/jimscan` (it holds the logbook).
+- **GitHub Actions CI** on every push and pull request: `php -l` on every PHP file, `node --check` on every script, and the test suites `tests/netsched.test.js`, `tests/logbook.test.php` and `tests/syscmds.test.php`.
+
+**Done when:** a fresh ASL3 Pi goes from `curl … | bash` to a working JimScan without opening an editor, and CI is green.
+
+## v0.4: Alerts and net auto-tune
+
+*Goal: the station tells you when something matters, and catches your nets for you.*
+
+- **Notifications** through [ntfy](https://ntfy.sh) (free, no account; self-hosting works too), with Pushover as an option. The collector sends them, so they work with no browser open. Triggers, each of which can be turned on or off:
+  - the node is no longer registered, or the network stops seeing it
+  - Pi CPU temperature is high, or undervoltage or throttling is happening now
+  - a monitored service stops (Asterisk, Tailscale, …)
+  - the node database (astdb) is stale
+  - "Net starts in 10 minutes" for the nets you follow
+
+  Each alert is rate-limited and sends a single "recovered" message when things are fine again.
+- **Follow a net** with a ☆ on the Nets page. Followed nets get reminders and are listed first.
+- **Auto-monitor a net**: one button creates entries in AllScan's existing scheduler (`include/scheduleUtils.php`, `astapi/schedule.php`): **monitor** at the start, **disconnect** at the published end. It never transceives, so you join a directed net deliberately.
+- **Daylight-saving resync**: the scheduler runs on local time, but many nets are published in UTC and move an hour twice a year. JimScan re-creates its own schedule entries when the offset changes, and leaves entries you made by hand alone.
+
+**Done when:** a followed net sends a reminder, gets monitored at its start and disconnected at its end, and does the same at the right local time after a daylight-saving change.
+
+## v0.5: Logbook upgrades
+
+*Goal: the logbook works as a real station log.*
+
+- **The right callsign on hubs.** The Log link pre-fills the *node owner's* call, which is wrong on a busy hub. The form will ask who you actually worked, and show the node owner as a hint.
+- **QRZ Logbook upload** with your QRZ Logbook API key, stored server-side like the QRZ login. Each contact shows whether it was uploaded, and failures can be retried.
+- **LoTW:** an export ready for TQSL signing. A stretch goal is signing and uploading with the TQSL command line on the Pi.
+- **Stats:** contacts by band, mode, state and grid. Nets checked into, per net, linked to the Nets page.
+- **Quick net check-in logging**: from an "On now" net card, log a check-in with the net's node and name filled in.
+
+**Done when:** a contact made through a hub is logged under the right call and uploads to QRZ Logbook in one click.
+
+## v0.6: History and graphs
+
+*Goal: see trends, not just "now".*
+
+- The collector keeps a small history in `/etc/jimscan/history.db` (SQLite, added to the unit's `ReadWritePaths`) every 5 minutes:
+  - CPU temperature, throttling
+  - registration
+  - link count and keyed time
+
+  It keeps 30 days.
+- **Sparklines on the Status cards**, drawn as plain SVG with no chart library.
+- **Net activity**: during each net's time slot, record the hub's link count and keyed time. This shows which nets are busiest and whether a net was actually held, which also flags schedules that may be out of date.
+- **Uptime report**: how much of the last 7 and 30 days the node was registered and reachable.
+
+**Done when:** the Status page shows a week of temperature and registration at a glance, and the Nets page marks nets that didn't run.
+
+## Ongoing: giving back to AllScan
+
+JimScan wouldn't exist without AllScan. Fixes that help every AllScan user should live there, not only here. We'll ask NR9V first whether he wants them, then send each as its own small pull request to [davidgsd/AllScan](https://github.com/davidgsd/AllScan):
+
+- **Missing `keytime` warning:** `stats/stats.php` logs a PHP warning for nodes whose stats have no `keytime`.
+- **Shared stats cache:** a server-side cache of stats.allstarlink.org responses, plus filling the favorites table in one request at page load. It's faster for users and gentler on the ASL API.
+- **Cache-busting `?v=` on `main.js`**, so browsers pick up a new `main.js` after an update.
+
+Features that only make sense in JimScan (the Nets, Status, Logbook and Commands pages) stay in the fork.
+
+## Ideas (not scheduled)
+
+Good ideas waiting for a reason or a volunteer:
+
+- More than one local node on the same Pi.
+- HTTPS through `tailscale serve`, for a trusted certificate on the tailnet.
+- EchoLink and DMR/BrandMeister bridge awareness, showing which talkgroup a bridged hub carries.
+- An in-browser web transceiver, to listen and talk from the phone.
+- Importing and updating net schedules from net directories, with a human review step.
+- Translations.
+
+Have one? [Open an idea issue](https://github.com/sinetec6969/jimscan/issues/new/choose).

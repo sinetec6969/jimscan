@@ -18,12 +18,13 @@ $node = (string)$amicfg->node;
 
 if($_SERVER['REQUEST_METHOD'] !== 'POST') {
 	$t = jimCmdTemplates($node);
-	// Nodes connected right now, to fill in % (from "rpt nodes", e.g. "T2560, T27339" or "<NONE>")
+	// Nodes connected directly to this node right now, to fill in %. "rpt lstats" lists only direct links
+	// (one row per link: NODE PEER RECONNECTS ...); "rpt nodes" would list every node in the linked network.
 	$connected = [];
 	$ami = new AMI();
 	if(($fp = $ami->connect($amicfg->host, $amicfg->port)) !== false) {
 		if($ami->login($fp, $amicfg->user, $amicfg->pass) !== false
-				&& preg_match_all('/\b[A-Z]?(\d{3,7})\b/', (string)$ami->command($fp, "rpt nodes $node"), $m))
+				&& preg_match_all('/^\s*(\d{3,7})\s+\S/m', (string)$ami->command($fp, "rpt lstats $node"), $m))
 			$connected = array_values(array_unique(array_diff($m[1], [$node])));
 		fclose($fp);
 	}

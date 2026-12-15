@@ -1,123 +1,91 @@
 # JimScan
 
-An AllStarLink node dashboard for the Raspberry Pi, built on [AllScan](https://github.com/davidgsd/AllScan) by David Gleason (NR9V).
+**An AllStarLink node dashboard for the Raspberry Pi: scanning, net times, station status, a logbook and node commands in one phone-friendly page.**
 
-JimScan keeps everything AllScan does: favorites, scanning, one-click connect and monitor, and the live connection table. It adds a net schedule, a status page for the Pi and the AllStarLink network, a contact logbook with callsign lookup, Allmon3-style command templates, and a more modern look. It runs alongside AllScan at `/jimscan/`, with its own database and logins, so an existing AllScan install isn't touched.
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
+![Version](https://img.shields.io/badge/version-0.2-informational)
+![Built on AllScan](https://img.shields.io/badge/built%20on-AllScan-green)
 
-Built by KR4BPW for a Pi 5 with a SHARI interface on ASL3, and shared in case it's useful to other hams.
+![JimScan Scan page: live connection, favorites with stats, and the color key](docs/screenshots/jimscan-scan.png)
 
-## Features
+## Why we forked AllScan
 
-**Scan** (AllScan's main page)
-- AllScan's favorites table and connection controls, unchanged in how they work.
-- The Keyed / Rx% / LCnt columns fill in as soon as the page opens, from a shared stats cache that a background job keeps fresh. In AllScan they fill one node at a time, starting over on every reload.
-- A color key that explains every highlight in the connection and favorites tables.
-- **✎ Log** and **⌘ Cmd** links on each connected node.
+[AllScan](https://github.com/davidgsd/AllScan) by David Gleason (NR9V) is a great way to manage favorites and scan AllStar nodes, and JimScan keeps all of it. What we wanted was the *rest* of a station's day in the same place:
+- when the nets are, in our own time zone
+- whether the Pi, the radio interface and the node registration are healthy
+- a log of who we talked to
+- the Asterisk commands we used to open Allmon3 for
 
-**Nets**
-- "On now", "Up next" and a weekly grid, built from `data/nets.json`.
-- Each net keeps its published time zone (UTC, Pacific, etc.) and is converted in the browser, so daylight-saving changes are handled automatically.
-- Live linked/keyed state of each net's hub, and Monitor / Connect buttons that ask before connecting.
+All of it should work from a phone over Tailscale.
 
-**Status**
-- Pi health: CPU temperature, undervoltage and throttling, memory, disk and uptime.
-- Whether the radio interface's USB chips are attached.
-- Services (Asterisk, Apache, Allmon3, Tailscale, the astdb update timer).
-- Tailscale state.
-- The node's AllStarLink registration, its public stats and the node database's age.
-- Internet and ASL reachability.
-- A health check of the active favorites list: active, quiet, registered or retired.
+JimScan started on one station (KR4BPW, a Pi 5 with a SHARI on ASL3). We're sharing it because other hams may want the same thing. It runs **alongside** AllScan at `/jimscan/`, with its own database and logins, so trying it doesn't disturb an existing AllScan or Allmon3 install. Thank you to NR9V for AllScan: JimScan wouldn't exist without it.
 
-**Logbook**
-- Log contacts with QRZ XML lookup (optional, needs your QRZ login) or HamDB (free, the default). The lookup fills in empty fields only.
-- Duplicate warnings, search, and edit.
-- ADIF 3.1 and CSV import and export.
-- The **✎ Log** link on the Scan page pre-fills the node and call.
+## What JimScan adds
 
-**Commands**
-- Run Asterisk CLI commands from templates in Allmon3's `[syscmds]` format. Your existing `/etc/allmon3/web.ini` templates show up as they are.
-- `@` becomes your node, and `%` becomes a target node picked from what's connected.
-- Commands that only show information run straight away; anything that changes the node asks first.
-- Shell escapes and AMI line injection are refused, and every command is logged.
+**Scan.** AllScan's favorites and connect controls work as before. The stats columns (Keyed, Rx%, LCnt) fill in the moment the page opens, from a shared cache that a background job keeps fresh, instead of one node at a time. A color key explains every highlight. Each connected node gets **✎ Log** and **⌘ Cmd** links.
 
-**Look**
-- Dark and light themes and a phone-friendly layout.
-- Can be added to an iPhone's home screen.
+**Nets** ([screenshot](docs/screenshots/jimscan-nets.png)). "On now", "Up next" and a week view. Every net keeps its *published* time zone (UTC, Pacific, Alaska…) and is converted in your browser, so daylight-saving changes just work. Each net's hub shows its live link count, and Monitor/Connect buttons ask before doing anything.
 
-## Requirements
+**Status** ([screenshot](docs/screenshots/jimscan-status.png)). Cards for:
+- the Pi: temperature, undervoltage, memory and disk
+- the radio interface's USB chips
+- services
+- Tailscale
+- your node's AllStarLink registration and public stats
+- internet reachability
 
-- AllStarLink 3 on Debian 12 or 13. It's developed on a Raspberry Pi 5 running Debian 13 with ASL3 3.19.
-- Apache 2.4 with PHP 8 (`php-sqlite3`, `php-curl`), Python 3, and rsync. The first two are already present on ASL3 with AllScan or Allmon3.
-- A working Asterisk Manager (AMI) login in `/etc/asterisk/manager.conf`, as AllScan uses.
-- Optional: Tailscale, for reaching it from your phone away from home.
+Below them, a health check of your favorites list (active, quiet, registered or retired).
 
-## Install
+**Logbook.** Log contacts with callsign lookup from HamDB (free) or QRZ (with your login). It warns about duplicates, and imports and exports ADIF and CSV.
+
+**Commands** ([screenshot](docs/screenshots/jimscan-commands.png)). Allmon3-style command templates. Your existing `/etc/allmon3/web.ini` templates show up as they are, `@` is your node and `%` is a connected node. Commands that only show information run straight away; anything that changes the node asks first. Every command is logged.
+
+**Look.** Dark and light themes, a layout that works on a phone, and an icon for your home screen.
+
+## Project status
+
+**Early: v0.2.** It runs every day on one station, and its main features have automated tests. It hasn't been tried on other hardware yet: a Pi 4, other radio interfaces, or HamVOIP. Expect rough edges, and please tell us about them.
+
+## Quick start
+
+On an ASL3 node with Apache and PHP (which AllScan and Allmon3 already need):
 
 ```
 git clone https://github.com/sinetec6969/jimscan.git ~/projects/jimscan
 cd ~/projects/jimscan
+# Set three things for your station (see INSTALL.md): your LAN range, your radio's USB IDs, your time zone
+sudo ./deploy.sh
 ```
 
-Before the first deploy, edit these three things for your station:
+Then open `http://<your-pi>/jimscan/` and create the admin account. See **[INSTALL.md](INSTALL.md)** for the full steps, permissions, updates and removal.
 
-| File | What to change |
+## Where we're headed
+
+Details for each milestone are in **[ROADMAP.md](ROADMAP.md)**.
+
+| Milestone | What it brings |
 |---|---|
-| `conf/jimscan-apache.conf` | `Require ip 10.132.28.0/22` → your home LAN range. JimScan answers only on your LAN, your tailnet and the Pi itself. |
-| `tools/jimscan-collect.py` | `USB_DEVICES`: the USB IDs of your radio interface (`lsusb`). The defaults are a SHARI's CM108B and CH340. |
-| `js/nets.js` | `TZ = 'America/New_York'`: the time zone the Nets page shows times in. |
+| **v0.3: Easy setup** | A Settings page instead of editing files, a one-line installer, and automatic tests on GitHub |
+| **v0.4: Alerts and net auto-tune** | Phone notifications (node down, Pi too hot, "your net starts in 10 minutes"), and one click to monitor a net automatically when it starts |
+| **v0.5: Logbook upgrades** | Logging the actual station's call on hubs, upload to QRZ Logbook, LoTW export, and contact stats |
+| **v0.6: History and graphs** | Trends for temperature, links and registration, and which nets were busiest |
+| **Ongoing: giving back** | Offering general fixes to AllScan as small pull requests |
 
-Then deploy:
+## Get involved
 
-```
-sudo ./deploy.sh
-```
+- **Try it and tell us what breaks.** [Open an issue](https://github.com/sinetec6969/jimscan/issues/new/choose), especially if you're on different hardware.
+- **Fix a net time.** Net schedules change, and corrections with a source link are the most useful thing anyone can send. There's an issue form for it.
+- **Suggest features** or comment on the roadmap. There is an issue form for ideas too.
+- **Send code.** See [CONTRIBUTING.md](CONTRIBUTING.md) for how the code is organized and the one rule that matters most: nothing changes your node without asking.
 
-`deploy.sh` checks every PHP and JSON file first and copies nothing if one fails. It then:
-- copies the app to `/var/www/html/jimscan`
-- creates `/etc/jimscan` for the database, cache and settings
-- installs the Apache access rule and reloads Apache (it doesn't restart it)
-- installs the status collector, a systemd timer that runs every 30 s
+## JimScan and AllScan
 
-It doesn't touch Asterisk, the radio interface, AMI or network settings. Running it again later updates the app and keeps your favorites, database and settings.
-
-Then open `http://<your-pi>/jimscan/` and create the admin account. It's separate from AllScan's. Favorites files work exactly as in AllScan: put `favorites*.ini` files in `/var/www/html/jimscan/`, or add favorites from the Scan page.
-
-## Permissions
-
-JimScan uses AllScan's users and permission levels, with two stricter rules:
-
-- **Logbook:** needs a logged-in user with Read/Modify or higher.
-- **Commands:** needs a logged-in user with Full or higher. Only an Admin can edit the templates.
-
-Neither works for logged-out visitors, whatever AllScan's Public Permission is set to. QRZ credentials stay on the server in `/etc/jimscan/secrets.ini` and are never sent to the browser.
-
-## Updating from AllScan
-
-AllScan is tracked as the `upstream` remote. JimScan's changes to AllScan's own files are small and marked `// JimScan`, and its new features live in separate files, so merges are usually clean:
-
-```
-git remote add upstream https://github.com/davidgsd/AllScan   # once
-git fetch upstream && git merge upstream/main
-sudo ./deploy.sh
-```
-
-AllScan's built-in updater (`AllScanInstallUpdate.php`) has been removed, because it would replace JimScan with plain AllScan.
-
-## Tests
-
-```
-node tests/netsched.test.js          # net times across DST, "on now", nets.json checks
-php tests/logbook.test.php [--online] # logbook, ADIF/CSV round trips, lookups (live HamDB with --online)
-php tests/syscmds.test.php           # command templates and safety checks
-node tests/pages.smoke.js http://127.0.0.1/jimscan
-node tests/favstats.smoke.js http://127.0.0.1/jimscan [cookie-jar] [favorites.ini]
-```
-
-## More
-
-- [JIMSCAN.md](JIMSCAN.md): operating notes, covering file locations, editing nets, the stats cache, backups and removal.
-- [ALLSCAN-README.md](ALLSCAN-README.md): AllScan's original README, which covers favorites files, configuration and the FAQ.
+JimScan follows AllScan closely. We merge AllScan's updates regularly, and JimScan's changes to AllScan's own files are kept small and marked `// JimScan`. When we fix something that would help every AllScan user, we offer it to NR9V as a pull request rather than keeping it in the fork. AllScan's original README, with its favorites, configuration and FAQ documentation, is in [ALLSCAN-README.md](ALLSCAN-README.md).
 
 ## Credits and license
 
-JimScan is a fork of [AllScan](https://github.com/davidgsd/AllScan), © David Gleason (NR9V), and like AllScan is licensed under the [GNU GPL v3](LICENSE). If you share or modify it, keep the license and the credit to AllScan. Command templates follow [Allmon3](https://github.com/AllStarLink/Allmon3)'s format. Callsign data comes from [HamDB](https://hamdb.org) and [QRZ](https://www.qrz.com), and node statistics from [stats.allstarlink.org](https://stats.allstarlink.org).
+JimScan is a fork of [AllScan](https://github.com/davidgsd/AllScan), © David Gleason (NR9V). Like AllScan, it is licensed under the [GNU GPL v3](LICENSE). If you share or modify it, please keep the license and the credit to AllScan.
+
+Command templates follow [Allmon3](https://github.com/AllStarLink/Allmon3)'s format. Callsign data comes from [HamDB](https://hamdb.org) and [QRZ](https://www.qrz.com), and node statistics from [stats.allstarlink.org](https://stats.allstarlink.org).
+
+73 de KR4BPW
