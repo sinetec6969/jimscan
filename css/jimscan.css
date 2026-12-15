@@ -180,3 +180,14 @@ font-size:12px; white-space:pre-wrap; word-break:break-word; }
 #cmdPage #cmdTarget { width:8em; }
 #cmdPage #cmdOut, #cmdPage #cmdLogBox, #cmdPage #cmdSrc { text-align:left; max-width:1100px; }
 #cmdPage #cmdLogBox summary { cursor:pointer; }
+
+/* Station page */
+#stationPage section.st { text-align:left; max-width:900px; margin:10px 6px; }
+#stationPage section.st h3 { margin:2px 0 4px; color:var(--text); }
+#stationPage section.st h4 { margin:12px 0 4px; }
+#stationPage section.st p.muted { margin:2px 0 8px; font-size:13px; }
+#stationPage textarea { font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:13px; }
+#stationPage .warnbox { margin:8px 0; }
+#stationPage .row { flex-wrap:wrap; }
+#stationPage .row input[type=text] { width:auto; flex:0 1 auto; }
+#stationPage #tz { min-width:16em; }

@@ -15,13 +15,16 @@ and none while a JimScan page is itself fetching stats (ASL allows about 30 requ
 """
 import glob, json, os, re, shutil, socket, subprocess, sys, time, urllib.error, urllib.request
 
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import jimscan_settings  # noqa: E402  (installed next to this script)
+
 OUT = "/run/jimscan/status.json"
 NET_INTERVAL = 300
-SERVICES = ["asterisk", "apache2", "allmon3", "tailscaled", "asl3-update-astdb.timer", "avahi-daemon"]
-USB_DEVICES = {"0d8c:0012": "SHARI audio (CM108B)", "1a86:7523": "SHARI serial (CH340)"}
+SETTINGS = "/etc/jimscan/settings.json"  # Station page; defaults in data/settings-default.json
 ASTDB = "/var/lib/asterisk/astdb.txt"
 UA = "JimScan-collector/0.1.1"
 WEB_DIR = "/var/www/html/jimscan"
+DEFAULTS = WEB_DIR + "/data/settings-default.json"
 ASL_CACHE = "/etc/jimscan/cache/asl"
 WARM_PER_RUN = 3
 WARM_MAX_AGE = 600
@@ -71,22 +74,23 @@ def system():
     return s
 
 
-def services():
+def services(cfg):
     out = {}
-    for svc in SERVICES:
+    for svc in cfg["services"]:
         rc, st = run(["systemctl", "is-active", svc])
         out[svc] = st or "unknown"
     return out
 
 
-def usb():
+def usb(cfg):
+    want = {d["id"]: d["name"] for d in cfg["usb_devices"]}
     found = {}
     base = "/sys/bus/usb/devices"
     for d in os.listdir(base) if os.path.isdir(base) else []:
         vid, pid = read(f"{base}/{d}/idVendor"), read(f"{base}/{d}/idProduct")
-        if vid and f"{vid}:{pid}" in USB_DEVICES:
+        if vid and f"{vid}:{pid}" in want:
             found[f"{vid}:{pid}"] = True
-    return [{"id": k, "name": v, "present": k in found} for k, v in USB_DEVICES.items()]
+    return [{"id": k, "name": v, "present": k in found} for k, v in want.items()]
 
 
 def tailscale():
@@ -265,11 +269,13 @@ def main():
         except (OSError, ValueError):
             prev = {}
     node = node_number()
+    cfg = jimscan_settings.load(SETTINGS, DEFAULTS)
     status = {
         "generated": int(time.time()),
         "system": system(),
-        "services": services(),
-        "usb": usb(),
+        "services": services(cfg),
+        "usb": usb(cfg),
+        "lan_detected": jimscan_settings.detect_lan(),  # suggestions for the Station page
         "tailscale": tailscale(),
         "asterisk": asterisk(node),
     }

@@ -1,0 +1,157 @@
+#!/usr/bin/env python3
+"""JimScan station settings: shared by deploy.sh (as root) and jimscan-collect.py.
+
+Settings live in /etc/jimscan/settings.json and are edited by an Admin on the Station page. Missing keys
+come from data/settings-default.json. The file is written by the web server, so everything read here is
+validated again before use. In particular, the Apache access rule only ever allows private LAN ranges.
+
+  jimscan_settings.py ensure  SETTINGS DEFAULTS            create/complete settings.json (LAN, time zone)
+  jimscan_settings.py apache  SETTINGS DEFAULTS TEMPLATE   print the Apache rule with the LAN ranges filled in
+  jimscan_settings.py show    SETTINGS DEFAULTS            print the effective settings
+"""
+import ipaddress, json, os, re, subprocess, sys
+
+LAN_MARKER = "# @LAN_RANGES@"
+SKIP_IFACES = ("tailscale", "docker", "veth", "br-", "virbr", "lo")
+SERVICE_RE = re.compile(r"^[A-Za-z0-9@_.:-]{1,64}$")
+USB_RE = re.compile(r"^[0-9a-f]{4}:[0-9a-f]{4}$")
+# Used only if data/settings-default.json can't be read (keep in step with that file)
+BUILTIN = {
+    "display_tz": "",
+    "lan_ranges": [],
+    "usb_devices": [{"id": "0d8c:0012", "name": "SHARI audio (CM108B)"}, {"id": "1a86:7523", "name": "SHARI serial (CH340)"}],
+    "services": ["asterisk", "apache2", "allmon3", "tailscaled", "asl3-update-astdb.timer", "avahi-daemon"],
+}
+
+
+def load(settings_path, defaults_path):
+    """Effective settings: defaults overlaid with the saved file, each value validated."""
+    s = json.loads(json.dumps(BUILTIN))
+    try:
+        with open(defaults_path) as f:
+            d = json.load(f)
+        if isinstance(d, dict):
+            s.update({k: v for k, v in d.items() if k in s})
+    except (OSError, ValueError):
+        pass
+    try:
+        with open(settings_path) as f:
+            saved = json.load(f)
+        if isinstance(saved, dict):
+            s.update({k: v for k, v in saved.items() if k in s})
+    except (OSError, ValueError):
+        pass
+    s["lan_ranges"] = [str(n) for n in (lan_network(r) for r in s.get("lan_ranges") or []) if n]
+    s["usb_devices"] = [{"id": d["id"].lower(), "name": str(d.get("name") or d["id"])[:60]}
+                        for d in s.get("usb_devices") or []
+                        if isinstance(d, dict) and USB_RE.match(str(d.get("id", "")).lower())]
+    s["services"] = [x for x in s.get("services") or [] if isinstance(x, str) and SERVICE_RE.match(x)]
+    if not isinstance(s.get("display_tz"), str) or not valid_tz(s["display_tz"]):
+        s["display_tz"] = ""
+    return s
+
+
+def lan_network(text):
+    """A private LAN range (IPv4 RFC 1918 or IPv6 ULA) as a network, or None. Never the tailnet or the internet."""
+    try:
+        n = ipaddress.ip_network(str(text).strip(), strict=False)
+    except ValueError:
+        return None
+    if n.version == 4:
+        ok = any(n.subnet_of(ipaddress.ip_network(p)) for p in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"))
+        return n if ok and n.prefixlen >= 8 else None
+    ok = n.subnet_of(ipaddress.ip_network("fc00::/7")) and not n.subnet_of(ipaddress.ip_network("fd7a:115c:a1e0::/48"))
+    return n if ok and n.prefixlen >= 7 else None
+
+
+def valid_tz(name):
+    return bool(name) and re.match(r"^[A-Za-z0-9_+\-/]{1,64}$", name) is not None \
+        and ".." not in name and os.path.isfile(os.path.join("/usr/share/zoneinfo", name))
+
+
+def detect_lan():
+    """Private IPv4 networks on this machine's own interfaces (e.g. wlan0 10.0.0.5/24 -> 10.0.0.0/24)."""
+    try:
+        out = subprocess.run(["ip", "-o", "-f", "inet", "addr", "show", "scope", "global"],
+                             capture_output=True, text=True, timeout=5).stdout
+    except Exception:
+        return []
+    nets = []
+    for line in out.splitlines():
+        parts = line.split()
+        if len(parts) < 4 or parts[1].startswith(SKIP_IFACES):
+            continue
+        n = lan_network(parts[3])
+        if n and str(n) not in nets:
+            nets.append(str(n))
+    return nets
+
+
+def detect_tz():
+    try:
+        tz = subprocess.run(["timedatectl", "show", "-p", "Timezone", "--value"],
+                            capture_output=True, text=True, timeout=5).stdout.strip()
+    except Exception:
+        tz = ""
+    if not valid_tz(tz):
+        link = os.path.realpath("/etc/localtime")
+        tz = link.split("/zoneinfo/", 1)[1] if "/zoneinfo/" in link else ""
+    return tz if valid_tz(tz) else "America/New_York"
+
+
+def ensure(settings_path, defaults_path):
+    """Create settings.json on first deploy, and fill in a missing LAN range or time zone. Returns notes."""
+    notes = []
+    try:
+        with open(settings_path) as f:
+            saved = json.load(f)
+        if not isinstance(saved, dict):
+            saved = {}
+    except (OSError, ValueError):
+        saved = {}
+        notes.append(f"created {settings_path}")
+    eff = load(settings_path, defaults_path)
+    if not eff["lan_ranges"]:
+        saved["lan_ranges"] = detect_lan()
+        notes.append("LAN ranges detected: " + (", ".join(saved["lan_ranges"]) or "none (tailnet and localhost only)"))
+    if not eff["display_tz"]:
+        saved["display_tz"] = detect_tz()
+        notes.append(f"time zone: {saved['display_tz']}")
+    if notes:
+        tmp = settings_path + ".tmp"
+        with open(tmp, "w") as f:
+            json.dump(saved, f, indent=1)
+        os.chmod(tmp, 0o664)
+        os.replace(tmp, settings_path)
+    return notes
+
+
+def apache(settings_path, defaults_path, template_path):
+    s = load(settings_path, defaults_path)
+    with open(template_path) as f:
+        tpl = f.read()
+    if LAN_MARKER not in tpl:
+        raise SystemExit(f"{template_path}: missing {LAN_MARKER}")
+    lines = [f"    Require ip {r}" for r in s["lan_ranges"]] or ["    # (no home LAN ranges set: tailnet and localhost only)"]
+    return tpl.replace("    " + LAN_MARKER, "\n".join(lines))
+
+
+def main(argv):
+    if len(argv) < 4 or argv[1] not in ("ensure", "apache", "show"):
+        print(__doc__, file=sys.stderr)
+        return 2
+    if argv[1] == "ensure":
+        for n in ensure(argv[2], argv[3]):
+            print("   " + n)
+    elif argv[1] == "apache":
+        if len(argv) < 5:
+            print(__doc__, file=sys.stderr)
+            return 2
+        sys.stdout.write(apache(argv[2], argv[3], argv[4]))
+    else:
+        print(json.dumps(load(argv[2], argv[3]), indent=1))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

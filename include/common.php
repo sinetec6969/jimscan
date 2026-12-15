@@ -2,7 +2,7 @@
 // AllScan main includes & common functions
 // Author: David Gleason - AllScan.info
 $AllScanVersion = "v1.09";
-$JimScanVersion = "v0.2"; // JimScan
+$JimScanVersion = "v0.3"; // JimScan
 require_once('Html.php');
 require_once('logUtils.php');
 require_once('timeUtils.php');

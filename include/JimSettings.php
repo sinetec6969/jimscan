@@ -1,0 +1,168 @@
+<?php
+// JimScan station settings (Station page): display time zone, radio interface USB IDs, services shown on the
+// Status page, and the home LAN ranges allowed to reach /jimscan/.
+// Saved to /etc/jimscan/settings.json; missing keys come from data/settings-default.json.
+// tools/jimscan_settings.py reads the same file (collector, deploy.sh) and validates it again, so a bad
+// value here can never widen the Apache access rule.
+
+define('JIM_SETTINGSFILE', JIM_DATADIR . '/settings.json');
+define('JIM_APACHECONF', '/etc/apache2/conf-available/jimscan.conf');
+// Always allowed by the access rule, whatever the settings say
+define('JIM_FIXED_ACCESS', ['127.0.0.1', '::1', '100.64.0.0/10', 'fd7a:115c:a1e0::/48']);
+
+function jimSettingsDefaults() {
+	global $wwwroot, $asdir;
+	$d = json_decode((string)@file_get_contents("$wwwroot/$asdir/data/settings-default.json"), true);
+	return is_array($d) ? $d : ['display_tz' => '', 'lan_ranges' => [], 'usb_devices' => [], 'services' => []];
+}
+
+// Effective settings: defaults overlaid with the saved file, each value validated.
+function jimSettings() {
+	static $cache = null;
+	if($cache !== null)
+		return $cache;
+	$s = jimSettingsDefaults();
+	$saved = json_decode((string)@file_get_contents(JIM_SETTINGSFILE), true);
+	if(is_array($saved))
+		foreach($saved as $k => $v)
+			if(array_key_exists($k, $s))
+				$s[$k] = $v;
+	$err = [];
+	return $cache = jimSettingsClean($s, $err);
+}
+
+function jimDisplayTz() {
+	return jimSettings()['display_tz'] ?: 'America/New_York';
+}
+
+// Validate and normalize. Bad entries are dropped and described in $err.
+function jimSettingsClean($in, &$err) {
+	$out = ['display_tz' => '', 'lan_ranges' => [], 'usb_devices' => [], 'services' => []];
+	$tz = trim((string)($in['display_tz'] ?? ''));
+	if($tz !== '') {
+		if(in_array($tz, DateTimeZone::listIdentifiers(DateTimeZone::ALL_WITH_BC), true))
+			$out['display_tz'] = $tz;
+		else
+			$err[] = "Unknown time zone \"$tz\"";
+	}
+	foreach((array)($in['lan_ranges'] ?? []) as $r) {
+		$r = trim((string)$r);
+		if($r === '')
+			continue;
+		$n = jimLanNetwork($r);
+		if($n === null)
+			$err[] = "\"$r\" is not a private LAN range (allowed: 10.x, 172.16-31.x, 192.168.x, or IPv6 fd00::/8)";
+		elseif(!in_array($n, $out['lan_ranges'], true))
+			$out['lan_ranges'][] = $n;
+	}
+	foreach((array)($in['usb_devices'] ?? []) as $d) {
+		$id = strtolower(trim((string)($d['id'] ?? '')));
+		if(!preg_match('/^[0-9a-f]{4}:[0-9a-f]{4}$/', $id)) {
+			$err[] = "\"$id\" is not a USB ID (format vvvv:pppp, as lsusb shows)";
+			continue;
+		}
+		$name = trim(preg_replace('/[\x00-\x1F\x7F]/', '', (string)($d['name'] ?? ''))) ?: $id;
+		$out['usb_devices'][$id] = ['id' => $id, 'name' => jimCut($name, 60)];
+	}
+	$out['usb_devices'] = array_values($out['usb_devices']);
+	foreach((array)($in['services'] ?? []) as $svc) {
+		$svc = trim((string)$svc);
+		if($svc === '')
+			continue;
+		if(!preg_match('/^[A-Za-z0-9@_.:-]{1,64}$/', $svc))
+			$err[] = "\"$svc\" is not a systemd unit name";
+		elseif(!in_array($svc, $out['services'], true))
+			$out['services'][] = $svc;
+	}
+	return $out;
+}
+
+// Private LAN range as a normalized CIDR string (e.g. "192.168.1.5/24" -> "192.168.1.0/24"), or null.
+// Same rules as lan_network() in tools/jimscan_settings.py: RFC 1918 IPv4 or IPv6 ULA, never the tailnet.
+function jimLanNetwork($text) {
+	if(!preg_match('#^([0-9a-fA-F:.]+)(?:/(\d{1,3}))?$#', trim($text), $m))
+		return null;
+	$bin = @inet_pton($m[1]);
+	if($bin === false)
+		return null;
+	$bits = strlen($bin) * 8;
+	$len = isset($m[2]) && $m[2] !== '' ? (int)$m[2] : $bits;
+	if($len > $bits)
+		return null;
+	$net = jimMask($bin, $len);
+	if($bits === 32) {
+		$ok = false;
+		foreach([['10.0.0.0', 8], ['172.16.0.0', 12], ['192.168.0.0', 16]] as [$p, $pl])
+			$ok = $ok || ($len >= $pl && jimMask($net, $pl) === inet_pton($p));
+		if(!$ok || $len < 8)
+			return null;
+	} else {
+		if($len < 7 || jimMask($net, 7) !== inet_pton('fc00::'))
+			return null;
+		if($len >= 48 && jimMask($net, 48) === inet_pton('fd7a:115c:a1e0::'))
+			return null; // Tailscale's own range is always allowed separately
+	}
+	return inet_ntop($net) . "/$len";
+}
+
+// First $n characters of a UTF-8 string (mbstring is not installed on every node)
+function jimCut($s, $n) {
+	return preg_match('/^.{0,' . (int)$n . '}/us', $s, $m) ? $m[0] : substr($s, 0, $n);
+}
+
+function jimMask($bin, $len) {
+	$out = '';
+	for($i = 0; $i < strlen($bin); $i++) {
+		$b = max(0, min(8, $len - 8 * $i));
+		$out .= chr(ord($bin[$i]) & (0xFF << (8 - $b) & 0xFF));
+	}
+	return $out;
+}
+
+function jimSettingsSave($s) {
+	$tmp = JIM_SETTINGSFILE . '.' . getmypid() . '.tmp';
+	if(@file_put_contents($tmp, json_encode($s, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n") === false)
+		return false;
+	@chmod($tmp, 0664);
+	if(file_exists(JIM_SETTINGSFILE))
+		@copy(JIM_SETTINGSFILE, JIM_SETTINGSFILE . '.bak');
+	return @rename($tmp, JIM_SETTINGSFILE);
+}
+
+// LAN ranges in the Apache rule now in effect (installed by the last deploy.sh), excluding the fixed ones.
+function jimLanApplied() {
+	$c = @file_get_contents(JIM_APACHECONF);
+	if($c === false)
+		return null;
+	$out = [];
+	if(preg_match_all('/^\s*Require ip\s+(.+)$/m', $c, $m))
+		foreach($m[1] as $line)
+			foreach(preg_split('/\s+/', trim($line)) as $r)
+				if(!in_array($r, JIM_FIXED_ACCESS, true) && ($n = jimLanNetwork($r)) !== null)
+					$out[] = $n;
+	return array_values(array_unique($out));
+}
+
+// USB devices attached now, from sysfs (no shell commands). Hubs are skipped. 'radio' marks chips
+// commonly used in AllStar radio interfaces (C-Media CM1xx audio, CH340 / FTDI / CP210x / PL2303 serial, AIOC).
+function jimUsbScan() {
+	$serial = ['1a86:7523' => 'CH340 serial', '0403:6001' => 'FTDI serial', '0403:6015' => 'FTDI serial',
+		'10c4:ea60' => 'CP210x serial', '067b:2303' => 'PL2303 serial', '1209:7388' => 'AIOC (all-in-one cable)'];
+	$out = [];
+	foreach(glob('/sys/bus/usb/devices/*', GLOB_NOSORT) ?: [] as $d) {
+		$vid = trim((string)@file_get_contents("$d/idVendor"));
+		$pid = trim((string)@file_get_contents("$d/idProduct"));
+		if(!preg_match('/^[0-9a-f]{4}$/', $vid) || !preg_match('/^[0-9a-f]{4}$/', $pid))
+			continue;
+		if(trim((string)@file_get_contents("$d/bDeviceClass")) === '09' || $vid === '1d6b')
+			continue; // hubs, root hubs
+		$id = "$vid:$pid";
+		$product = trim((string)@file_get_contents("$d/product"));
+		$maker = trim((string)@file_get_contents("$d/manufacturer"));
+		$kind = $vid === '0d8c' ? 'C-Media USB audio (CM1xx)' : ($serial[$id] ?? '');
+		$out[$id] = ['id' => $id, 'product' => jimCut(trim("$maker $product"), 80), 'kind' => $kind,
+			'radio' => $kind !== ''];
+	}
+	ksort($out);
+	return array_values($out);
+}

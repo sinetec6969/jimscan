@@ -3,7 +3,8 @@
 **An AllStarLink node dashboard for the Raspberry Pi: scanning, net times, station status, a logbook and node commands in one phone-friendly page.**
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
-![Version](https://img.shields.io/badge/version-0.2-informational)
+![Version](https://img.shields.io/badge/version-0.3-informational)
+[![CI](https://github.com/sinetec6969/jimscan/actions/workflows/ci.yml/badge.svg)](https://github.com/sinetec6969/jimscan/actions/workflows/ci.yml)
 ![Built on AllScan](https://img.shields.io/badge/built%20on-AllScan-green)
 
 ![JimScan Scan page: live connection, favorites with stats, and the color key](docs/screenshots/jimscan-scan.png)
@@ -40,24 +41,23 @@ Below them, a health check of your favorites list (active, quiet, registered or 
 
 **Commands** ([screenshot](docs/screenshots/jimscan-commands.png)). Allmon3-style command templates. Your existing `/etc/allmon3/web.ini` templates show up as they are, `@` is your node and `%` is a connected node. Commands that only show information run straight away; anything that changes the node asks first. Every command is logged.
 
+**Station** (Admin). Set the radio interface (attached USB chips are listed, so you pick instead of typing IDs), the time zone, the services shown on Status, and which home networks may reach JimScan. Only private ranges are accepted.
+
 **Look.** Dark and light themes, a layout that works on a phone, and an icon for your home screen.
 
 ## Project status
 
-**Early: v0.2.** It runs every day on one station, and its main features have automated tests. It hasn't been tried on other hardware yet: a Pi 4, other radio interfaces, or HamVOIP. Expect rough edges, and please tell us about them.
+**Early: v0.3.** It runs every day on one station, and its main features have automated tests. It hasn't been tried on other hardware yet: a Pi 4, other radio interfaces, or HamVOIP. Expect rough edges, and please tell us about them.
 
 ## Quick start
 
-On an ASL3 node with Apache and PHP (which AllScan and Allmon3 already need):
+On an AllStarLink 3 node, as your normal user:
 
 ```
-git clone https://github.com/sinetec6969/jimscan.git ~/projects/jimscan
-cd ~/projects/jimscan
-# Set three things for your station (see INSTALL.md): your LAN range, your radio's USB IDs, your time zone
-sudo ./deploy.sh
+curl -fsSL https://raw.githubusercontent.com/sinetec6969/jimscan/main/install.sh | bash
 ```
 
-Then open `http://<your-pi>/jimscan/` and create the admin account. See **[INSTALL.md](INSTALL.md)** for the full steps, permissions, updates and removal.
+The installer checks for what JimScan needs (and offers to install missing packages), downloads it to `~/jimscan`, and deploys it. It works out your home network and time zone by itself. Then open `http://<your-pi>/jimscan/`, create the admin account, and pick your radio interface on the **Station** page. See **[INSTALL.md](INSTALL.md)** for the details, permissions, updates and removal.
 
 ## Where we're headed
 
@@ -65,7 +65,7 @@ Details for each milestone are in **[ROADMAP.md](ROADMAP.md)**.
 
 | Milestone | What it brings |
 |---|---|
-| **v0.3: Easy setup** | A Settings page instead of editing files, a one-line installer, and automatic tests on GitHub |
+| **v0.3: Easy setup** ✅ | The Station page instead of editing files, a one-line installer and an uninstaller, and automatic tests on GitHub |
 | **v0.4: Alerts and net auto-tune** | Phone notifications (node down, Pi too hot, "your net starts in 10 minutes"), and one click to monitor a net automatically when it starts |
 | **v0.5: Logbook upgrades** | Logging the actual station's call on hubs, upload to QRZ Logbook, LoTW export, and contact stats |
 | **v0.6: History and graphs** | Trends for temperature, links and registration, and which nets were busiest |

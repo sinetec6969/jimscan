@@ -36,6 +36,8 @@ function jimNavLinks() {
 		$pages['Logbook'] = "$urlbase/logbook.php";
 	if(jimCmdOk())
 		$pages['Commands'] = "$urlbase/commands.php";
+	if(adminUser())
+		$pages['Station'] = "$urlbase/station.php";
 	$cur = getScriptName();
 	$lnk = [];
 	foreach($pages as $title => $url) {
@@ -327,3 +329,4 @@ function jimLogInit() {
 }
 
 require_once(__DIR__ . '/SysCmds.php'); // Commands page helpers (jimCmdOk etc.)
+require_once(__DIR__ . '/JimSettings.php'); // Station settings (jimSettings, jimDisplayTz)

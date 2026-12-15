@@ -1,0 +1,9 @@
+{
+ "display_tz": "",
+ "lan_ranges": [],
+ "usb_devices": [
+  {"id": "0d8c:0012", "name": "SHARI audio (CM108B)"},
+  {"id": "1a86:7523", "name": "SHARI serial (CH340)"}
+ ],
+ "services": ["asterisk", "apache2", "allmon3", "tailscaled", "asl3-update-astdb.timer", "avahi-daemon"]
+}

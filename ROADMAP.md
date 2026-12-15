@@ -11,21 +11,23 @@ Where JimScan is headed, roughly in order. Each milestone ends with a **Done whe
 
 ---
 
-## v0.3: Easy setup
+## v0.3: Easy setup ✅ (built; waiting on a fresh-Pi install test)
 
 *Goal: another ham can install JimScan without editing code.*
 
-- **Settings page** (Admin only) for what is hard-coded today:
+**Status:** all items below are built and tested on the development station, and CI runs on every push. The last step, an install on a fresh ASL3 Pi, hasn't been done yet. If you try it, please report how it went.
+
+- ✅ **Station page** (Admin only) for what used to be hard-coded:
   - radio interface USB IDs (`USB_DEVICES` in `tools/jimscan-collect.py`)
   - display time zone (`TZ` in `js/nets.js`)
   - home LAN ranges allowed to reach `/jimscan/` (`conf/jimscan-apache.conf`)
   - which services appear on the Status page
 
-  The settings are saved to `/etc/jimscan/settings.json`, which the collector and pages read. The Apache access rule is still written by `deploy.sh` (it needs root), but from the saved settings, so nobody edits the conf file by hand.
-- **USB autodetect**: offer the radio interfaces found by `lsusb` (CM108/CM119 audio, CH340/FTDI serial) as one-click choices.
-- **One-line installer** (`install.sh`): checks for ASL3, Apache, PHP modules, Python 3 and rsync, clones the repo, asks the three settings questions, and runs `deploy.sh`.
-- **Uninstaller** that removes the app, the Apache rule and the collector, and asks before deleting `/etc/jimscan` (it holds the logbook).
-- **GitHub Actions CI** on every push and pull request: `php -l` on every PHP file, `node --check` on every script, and the test suites `tests/netsched.test.js`, `tests/logbook.test.php` and `tests/syscmds.test.php`.
+  The settings are saved to `/etc/jimscan/settings.json`, which the collector and pages read. The Apache access rule is still written by `deploy.sh` (it needs root), but from the saved settings, so nobody edits the conf file by hand. The first deploy fills in the home network and time zone by itself.
+- ✅ **USB autodetect**: offer the radio interfaces found by `lsusb` (CM108/CM119 audio, CH340/FTDI serial) as one-click choices.
+- ✅ **One-line installer** (`install.sh`): checks for ASL3, Apache, PHP modules, Python 3, rsync and git, clones the repo and runs `deploy.sh`. It asks no settings questions, because they're detected or set on the Station page.
+- ✅ **Uninstaller** that removes the app, the Apache rule and the collector, and asks before deleting `/etc/jimscan` (it holds the logbook).
+- ✅ **GitHub Actions CI** on every push and pull request: `php -l` on every PHP file, `node --check` on every script, Python and shell syntax checks, JSON checks, and the test suites `tests/netsched.test.js`, `tests/logbook.test.php`, `tests/syscmds.test.php` and `tests/settings.test.php`.
 
 **Done when:** a fresh ASL3 Pi goes from `curl … | bash` to a working JimScan without opening an editor, and CI is green.
 

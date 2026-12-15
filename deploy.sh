@@ -27,12 +27,15 @@ install -d -o root -g www-data -m 2775 "$DATA" "$DATA/cache" "$DATA/cache/asl"
 # Shared stats.allstarlink.org cache: written by the web pages and by the collector (as root)
 rm -rf "$DATA/cache/nodestats"   # replaced by cache/asl in v0.1.1
 [ -f "$DATA/secrets.ini" ] && chgrp www-data "$DATA/secrets.ini" && chmod 660 "$DATA/secrets.ini"
+# Station settings (edited on the Station page). First deploy: detect the home LAN and time zone.
+python3 -I "$SRC/tools/jimscan_settings.py" ensure "$DATA/settings.json" "$SRC/data/settings-default.json"
+chgrp www-data "$DATA/settings.json" && chmod 664 "$DATA/settings.json"
 
 echo "== Files -> $DEST"
 install -d -o root -g www-data -m 775 "$DEST"
 rsync -rlt --delete \
   --exclude='.git/' --exclude='.github/' --exclude='.gitignore' --exclude='docs/' --exclude='tools/' --exclude='conf/' \
-  --exclude='deploy.sh' --exclude='*.md' --exclude='tests/' \
+  --exclude='deploy.sh' --exclude='install.sh' --exclude='uninstall.sh' --exclude='*.md' --exclude='tests/' \
   --filter='P favorites*.ini' --filter='P astdb.txt' \
   "$SRC"/ "$DEST"/
 chown -R root:www-data "$DEST"
@@ -41,15 +44,27 @@ find "$DEST" -type f -exec chmod 664 {} +
 chmod 775 "$DEST"/_tools/*.php 2>/dev/null || true
 
 echo "== Apache access rule"
-install -o root -g root -m 644 "$SRC/conf/jimscan-apache.conf" /etc/apache2/conf-available/jimscan.conf
+CONF=/etc/apache2/conf-available/jimscan.conf
+NEWCONF=$(mktemp)
+python3 -I "$SRC/tools/jimscan_settings.py" apache "$DATA/settings.json" "$SRC/data/settings-default.json" \
+  "$SRC/conf/jimscan-apache.conf" > "$NEWCONF"
+grep '^    Require ip' "$NEWCONF" | sed 's/^ */   /'
+[ -f "$CONF" ] && cp -p "$CONF" "$CONF.prev"
+install -o root -g root -m 644 "$NEWCONF" "$CONF"
+rm -f "$NEWCONF"
 a2enconf -q jimscan
-apache2ctl configtest
+if ! apache2ctl configtest; then
+  echo "Apache config test failed; restoring the previous access rule. Apache was not reloaded."
+  [ -f "$CONF.prev" ] && cp -p "$CONF.prev" "$CONF"
+  exit 1
+fi
 systemctl reload apache2
 
 if [ -f "$SRC/tools/jimscan-collect.py" ]; then
   echo "== Status collector"
   install -d -o root -g root -m 755 /usr/local/lib/jimscan
   install -o root -g root -m 755 "$SRC/tools/jimscan-collect.py" /usr/local/lib/jimscan/jimscan-collect.py
+  install -o root -g root -m 644 "$SRC/tools/jimscan_settings.py" /usr/local/lib/jimscan/jimscan_settings.py
   install -o root -g root -m 644 "$SRC/tools/jimscan-collect.service" "$SRC/tools/jimscan-collect.timer" /etc/systemd/system/
   systemctl daemon-reload
   systemctl enable --now jimscan-collect.timer
@@ -57,3 +72,4 @@ if [ -f "$SRC/tools/jimscan-collect.py" ]; then
 fi
 
 echo "== Done. Open http://$(hostname)/jimscan/ (tailnet) or http://localhost/jimscan/"
+echo "   Station settings (radio USB IDs, time zone, home LAN): Station page, Admin only."

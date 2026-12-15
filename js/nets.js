@@ -1,14 +1,18 @@
-// JimScan Nets page. Renders On now / Up next / This week from data/nets.json in Eastern Time.
+// JimScan Nets page. Renders On now / Up next / This week from data/nets.json in the station's time zone
+// (Station page setting, passed as data-tz).
 'use strict';
 (function() {
-	const TZ = 'America/New_York';
 	const page = document.getElementById('netsPage');
+	const TZ = page.dataset.tz || 'America/New_York';
 	const localNode = page.dataset.localnode;
 	const canConnect = page.dataset.canconnect === 'true';
 	const S = window.NetSched;
 	const esc = s => jim.esc(s);
 	const fmt = (ms, o) => new Intl.DateTimeFormat('en-US', {timeZone: TZ, ...o}).format(new Date(ms));
 	const hm = ms => fmt(ms, {hour: 'numeric', minute: '2-digit'});
+	// Short zone name at a given moment, e.g. "EST" / "EDT" / "CST" (or "GMT-5" where no abbreviation exists)
+	const zab = ms => new Intl.DateTimeFormat('en-US', {timeZone: TZ, timeZoneName: 'short'})
+		.formatToParts(new Date(ms)).find(p => p.type === 'timeZoneName')?.value || TZ;
 	const STATUS = {organizer: ['good', 'organizer'], directory: ['warn', 'directory'], unverified: ['bad', 'unverified']};
 	let nets = [], meta = {}, stats = {};
 
@@ -41,7 +45,7 @@
 		const n = o.net, [cls, label] = STATUS[n.status] || ['', n.status];
 		const when = mode === 'now'
 			? `Until ${hm(o.end)}${n.duration_known ? '' : ' (approx.)'}`
-			: `${fmt(o.start, {weekday: 'short'})} ${hm(o.start)} ET`;
+			: `${fmt(o.start, {weekday: 'short'})} ${hm(o.start)} ${zab(o.start)}`;
 		return `<div class="card${n.status === 'unverified' ? ' dim' : ''}">
 <h3>${esc(n.name)}</h3>
 <div class="row"><strong>${when}</strong><span class="muted">published ${esc(S.publishedLabel(n, o.start))}</span></div>
@@ -63,15 +67,15 @@ ${statLine(n.nodes[0])}
 			: '<p class="muted">No scheduled nets right now.</p>';
 		document.getElementById('upNext').innerHTML = next.map(o => card(o, 'next')).join('') || '<p class="muted">Nothing in the next 24 hours.</p>';
 
-		// Weekly grid: Sunday-Saturday of the current ET week, DST-correct per occurrence.
+		// Weekly grid: Sunday-Saturday of the current week in TZ, DST-correct per occurrence.
 		const ws = S.weekStart(now, TZ);
 		const week = S.allOccurrences(list, ws, ws + 7 * S.DAY + 3600e3).filter(o => o.start >= ws && o.start < ws + 7 * S.DAY + 3600e3);
 		const byDay = {};
 		for(const o of week)
 			(byDay[fmt(o.start, {weekday: 'short'})] ??= []).push(o);
 		const today = fmt(now, {weekday: 'short'});
-		document.getElementById('weekLabel').textContent = `(${fmt(ws, {month: 'short', day: 'numeric'})} – ${fmt(ws + 6 * S.DAY + 3600e3, {month: 'short', day: 'numeric'})}, Eastern)`;
-		let t = '<table class="list"><thead><tr><th>Day</th><th>Time ET</th><th>Net</th><th>Node</th><th>Published</th></tr></thead><tbody>';
+		document.getElementById('weekLabel').textContent = `(${fmt(ws, {month: 'short', day: 'numeric'})} – ${fmt(ws + 6 * S.DAY + 3600e3, {month: 'short', day: 'numeric'})}, ${TZ.replace(/_/g, ' ')})`;
+		let t = '<table class="list"><thead><tr><th>Day</th><th>Time ' + esc(zab(now)) + '</th><th>Net</th><th>Node</th><th>Published</th></tr></thead><tbody>';
 		for(const d of S.WD) {
 			for(const [i, o] of (byDay[d] || []).entries()) {
 				const past = o.end < now ? ' class="dim"' : '';

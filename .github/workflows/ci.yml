@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up PHP 8.3
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: sqlite3, curl
+          coverage: none
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: PHP lint
+        run: |
+          fail=0
+          while IFS= read -r -d '' f; do php -l "$f" >/dev/null || { php -l "$f"; fail=1; }; done \
+            < <(git ls-files -z '*.php')
+          exit $fail
+
+      - name: JavaScript syntax
+        run: for f in js/*.js tests/*.js; do node --check "$f"; done
+
+      - name: Python syntax
+        run: python3 -m py_compile tools/*.py
+
+      - name: Shell syntax
+        run: for f in deploy.sh install.sh uninstall.sh; do bash -n "$f"; done
+
+      - name: JSON files
+        run: for f in data/*.json manifest.webmanifest; do python3 -m json.tool "$f" >/dev/null; done
+
+      - name: Net schedule tests
+        run: node tests/netsched.test.js
+
+      - name: Logbook tests
+        run: php tests/logbook.test.php
+
+      - name: Command template tests
+        run: php tests/syscmds.test.php
+
+      - name: Station settings tests
+        run: php tests/settings.test.php
