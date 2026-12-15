@@ -1,33 +1,34 @@
 # JimScan
 
-**An AllStarLink node dashboard for the Raspberry Pi: scanning, net times, station status, a logbook and node commands in one phone-friendly page.**
+**An AllStarLink node dashboard for the Raspberry Pi: scanning, net times, station status, a logbook and node commands in one phone-friendly page. Built in one long, slightly unhinged stretch of "okay, just one more feature."**
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 ![Version](https://img.shields.io/badge/version-0.6-informational)
 [![CI](https://github.com/sinetec6969/jimscan/actions/workflows/ci.yml/badge.svg)](https://github.com/sinetec6969/jimscan/actions/workflows/ci.yml)
 ![Built on AllScan](https://img.shields.io/badge/built%20on-AllScan-green)
+![Coffee](https://img.shields.io/badge/coffee-yes-brown)
 
 ![JimScan Scan page: live connection, favorites with stats, and the color key](docs/screenshots/jimscan-scan.png)
 
-## Why we forked AllScan
+## How this happened
 
-[AllScan](https://github.com/davidgsd/AllScan) by David Gleason (NR9V) is a great way to manage favorites and scan AllStar nodes, and JimScan keeps all of it. What we wanted was the *rest* of a station's day in the same place:
-- when the nets are, in our own time zone
-- whether the Pi, the radio interface and the node registration are healthy
-- a log of who we talked to
-- the Asterisk commands we used to open Allmon3 for
+It started innocently. I installed [AllScan](https://github.com/davidgsd/AllScan) by David Gleason (NR9V), which is a great way to manage favorites and scan AllStar nodes, and I built myself a favorites list. That should have been the end of it.
 
-All of it should work from a phone over Tailscale.
+Then I wanted to know when the nets were. In *my* time zone. Then I wanted to know if the Pi was cooking itself. Then whether the SHARI was still plugged in, whether the node was still registered, who I'd just talked to, and why I still had to open Allmon3 just to run a command. And I wanted all of it on my phone, over Tailscale, from the couch.
 
-JimScan started on one station (KR4BPW, a Pi 5 with a SHARI on ASL3). We're sharing it because other hams may want the same thing. It runs **alongside** AllScan at `/jimscan/`, with its own database and logins, so trying it doesn't disturb an existing AllScan or Allmon3 install. Thank you to NR9V for AllScan: JimScan wouldn't exist without it.
+Somewhere around the third pot of coffee it got a name. Somewhere around the fourth it got a roadmap. Then the roadmap got finished, which I'm told is not how roadmaps are supposed to work.
 
-## What JimScan adds
+So here's JimScan. It started on one station (KR4BPW: a Pi 5 with a SHARI on ASL3), and I'm sharing it because if you've read this far, you probably want the same thing. It runs **alongside** AllScan at `/jimscan/`, with its own database and logins, so trying it won't disturb your AllScan or Allmon3 setup. Huge thanks to NR9V: none of this exists without AllScan.
 
-**Scan.** AllScan's favorites and connect controls work as before. The stats columns (Keyed, Rx%, LCnt) fill in the moment the page opens, from a shared cache that a background job keeps fresh, instead of one node at a time. A color key explains every highlight. Each connected node gets **✎ Log** and **⌘ Cmd** links.
+## What's in the box
 
-**Nets** ([screenshot](docs/screenshots/jimscan-nets.png)). "On now", "Up next" and a week view. Every net keeps its *published* time zone (UTC, Pacific, Alaska…) and is converted in your browser, so daylight-saving changes just work. Each net's hub shows its live link count, and Monitor/Connect buttons ask before doing anything. **☆ Follow** a net to get a reminder on your phone before it starts. **⟳ Auto-monitor** has your node listen in (receive only) when the net starts and drop the link when it ends, every week, at the right local time even after a daylight-saving change. It never touches a connection you made yourself.
+**Scan.** AllScan's favorites and connect controls, same as you know them. But the stats columns (Keyed, Rx%, LCnt) are filled the moment the page opens, from a shared cache a background job keeps warm, instead of crawling in one node at a time like it's dial-up. A color key explains every highlight, because I kept forgetting what yellow meant. Each connected node gets **✎ Log** and **⌘ Cmd** links.
 
-**Status** ([screenshot](docs/screenshots/jimscan-status.png)). Cards for:
+**Nets** ([screenshot](docs/screenshots/jimscan-nets.png)). "On now", "Up next" and a week view. Every net keeps its *published* time zone (UTC, Pacific, Alaska…) and gets converted for you, so daylight saving just works. I tested it against next March's clock change, at an hour when nobody should be thinking about time zones. Each hub shows its live link count. Monitor and Connect ask before doing anything.
+- **☆ Follow** a net and your phone reminds you before it starts.
+- **⟳ Auto-monitor** has your node listen in (receive only) when the net starts and drop the link when it ends, every week, at the right local time even after the clocks change. It will **never** touch a connection you made yourself. If you jumped on to check in, it leaves you alone.
+
+**Status** ([screenshot](docs/screenshots/jimscan-status.png)). One glance, everything:
 - the Pi: temperature, undervoltage, memory and disk
 - the radio interface's USB chips
 - services
@@ -35,23 +36,41 @@ JimScan started on one station (KR4BPW, a Pi 5 with a SHARI on ASL3). We're shar
 - your node's AllStarLink registration and public stats
 - internet reachability
 
-Below them, a health check of your favorites list (active, quiet, registered or retired).
+Plus a health check of your favorites: which ones are active, quiet, or quietly dead.
 
-**History.** The Pi keeps 30 days of history: CPU temperature, registration, internet reachability and links, shown as charts on the Status page (7 or 30 days, with a per-day table), sparklines on the cards, and uptime figures for the last week and month. While each net is on the air, JimScan watches its hub, so the Nets page shows which recent nets were active and flags a net that was quiet the last two times (its schedule may have changed).
+**History.** The Pi now keeps a diary. Thirty days of CPU temperature, registration, internet and link counts, as charts on the Status page (7 or 30 days, with a per-day table), little trend lines on the cards, and uptime for the last week and month. It also watches each net's hub while the net is on the air. So the Nets page can tell you which nets actually happened, and point out the one that's been dead air two weeks running (its schedule probably changed and nobody told the internet).
 
-**Logbook.** Log contacts with callsign lookup from HamDB (free) or QRZ (with your login). It warns about duplicates, and imports and exports ADIF and CSV. The **✎ Log** link on a connected node asks who you actually worked, because on a hub that's rarely the node's owner (who's offered as a one-click hint). **✎ Log check-in** on a net that's on now fills in the net for you. **Upload to QRZ Logbook** in one click, with each contact's upload status shown and failures easy to retry. **Export for LoTW** gives your direct RF contacts, ready to sign with TQSL. **Stats** shows contacts by band, mode, state, grid and year, and which nets you've checked into.
+**Logbook.** Callsign lookup from HamDB (free) or QRZ (with your login), duplicate warnings, and ADIF and CSV import and export.
+- The **✎ Log** link asks who you *actually* worked, because on a hub it's almost never the node's owner. (I learned this the embarrassing way.) The owner is offered as a one-click hint.
+- **✎ Log check-in** on a net that's on now fills in the net for you.
+- **Upload to QRZ Logbook** in one click, with each contact's status shown and failures easy to retry.
+- **Export for LoTW** gives you your direct RF contacts, ready to sign with TQSL.
+- **Stats** shows contacts by band, mode, state, grid and year, and every net you've checked into.
 
-**Commands** ([screenshot](docs/screenshots/jimscan-commands.png)). Allmon3-style command templates. Your existing `/etc/allmon3/web.ini` templates show up as they are, `@` is your node and `%` is a connected node. Commands that only show information run straight away; anything that changes the node asks first. Every command is logged.
+**Commands** ([screenshot](docs/screenshots/jimscan-commands.png)). Allmon3-style command templates. Your existing `/etc/allmon3/web.ini` works as it is: `@` is your node, `%` is a connected node. Commands that only look run straight away; anything that changes the node asks first. Everything is logged, so future-you can figure out what 2 AM-you did.
 
-**Station** (Admin). Set the radio interface (attached USB chips are listed, so you pick instead of typing IDs), the time zone, the services shown on Status, and which home networks may reach JimScan. Only private ranges are accepted.
+**Station** (Admin). Pick your radio interface from the USB chips that are actually plugged in (no more squinting at `lsusb`), plus the time zone, the services shown on Status, and which home networks may reach JimScan. Only private ranges are accepted, because exposing your node to the open internet at 3 AM is how stories start.
 
-**Alerts.** Push notifications through [ntfy](https://ntfy.sh) (free, no account) when the node drops its registration, the Pi runs hot or is short on power, the radio interface is unplugged, a service stops, or a followed net is about to start. One message when a problem starts and one when it clears, sent from the Pi, so no browser needs to be open.
+**Alerts.** Push notifications through [ntfy](https://ntfy.sh) (free, no account) when:
+- the node drops its registration
+- the Pi runs hot or is short on power
+- the radio interface gets unplugged
+- a service stops
+- a net you follow is about to start
 
-**Look.** Dark and light themes, a layout that works on a phone, and an icon for your home screen.
+You get one message when a problem starts and one when it clears, sent from the Pi itself, so no browser needs to be open. It's capped so it can't blow up your phone at night.
+
+**Look.** Dark and light themes, works on a phone, and has an icon for your home screen.
 
 ## Project status
 
-**Early: v0.6.** It runs every day on one station, and its main features have automated tests. It hasn't been tried on other hardware yet: a Pi 4, other radio interfaces, or HamVOIP. Expect rough edges, and please tell us about them.
+**v0.6, and honest about it.** It runs every day on one station, and every feature has automated tests that run on GitHub with each push (that green badge up top). What hasn't happened yet:
+- an install on a brand-new Pi
+- a real auto-monitored net through a real daylight-saving change (the next US one is March 14, 2027)
+- a real QRZ Logbook upload, instead of one to a fake QRZ I set up to test against
+- other hardware: a Pi 4, other radio interfaces, or HamVOIP
+
+Expect rough edges, and please tell me about them. I'll probably be up.
 
 ## Quick start
 
@@ -61,9 +80,14 @@ On an AllStarLink 3 node, as your normal user:
 curl -fsSL https://raw.githubusercontent.com/sinetec6969/jimscan/main/install.sh | bash
 ```
 
-The installer checks for what JimScan needs (and offers to install missing packages), downloads it to `~/jimscan`, and deploys it. It works out your home network and time zone by itself. Then open `http://<your-pi>/jimscan/`, create the admin account, and pick your radio interface on the **Station** page. See **[INSTALL.md](INSTALL.md)** for the details, permissions, updates and removal.
+The installer checks for what JimScan needs (and asks before installing anything missing), downloads it to `~/jimscan`, and deploys it. It works out your home network and time zone by itself, so no config files need editing. Then:
+1. Open `http://<your-pi>/jimscan/` and create the admin account.
+2. Pick your radio interface on the **Station** page.
+3. Go make coffee. You've earned it.
 
-## Where we're headed
+See **[INSTALL.md](INSTALL.md)** for the details, permissions, updates and removal (yes, there's an uninstaller, and it asks before deleting your logbook).
+
+## The roadmap (finished, somehow)
 
 Details for each milestone are in **[ROADMAP.md](ROADMAP.md)**.
 
@@ -75,21 +99,23 @@ Details for each milestone are in **[ROADMAP.md](ROADMAP.md)**.
 | **v0.6: History and graphs** ✅ | Trends for temperature, links and registration, and which nets were busiest |
 | **Ongoing: giving back** | Offering general fixes to AllScan as small pull requests |
 
+What's next is up to whoever shows up. Ideas are in the roadmap: more than one local node, HTTPS via `tailscale serve`, EchoLink and DMR bridge awareness. Or tell me what you want.
+
 ## Get involved
 
-- **Try it and tell us what breaks.** [Open an issue](https://github.com/sinetec6969/jimscan/issues/new/choose), especially if you're on different hardware.
-- **Fix a net time.** Net schedules change, and corrections with a source link are the most useful thing anyone can send. There's an issue form for it.
-- **Suggest features** or comment on the roadmap. There is an issue form for ideas too.
-- **Send code.** See [CONTRIBUTING.md](CONTRIBUTING.md) for how the code is organized and the one rule that matters most: nothing changes your node without asking.
+- **Try it and tell me what breaks.** [Open an issue](https://github.com/sinetec6969/jimscan/issues/new/choose), especially if you're on different hardware.
+- **Fix a net time.** Net schedules change constantly, and a correction with a source link is the single most useful thing anyone can send. There's an issue form for it.
+- **Suggest features** or argue with the roadmap. There's a form for that too.
+- **Send code.** See [CONTRIBUTING.md](CONTRIBUTING.md) for how it's put together, and the one rule that survived every late night: **nothing changes your node without asking.**
 
 ## JimScan and AllScan
 
-JimScan follows AllScan closely. We merge AllScan's updates regularly, and JimScan's changes to AllScan's own files are kept small and marked `// JimScan`. When we fix something that would help every AllScan user, we offer it to NR9V as a pull request rather than keeping it in the fork. AllScan's original README, with its favorites, configuration and FAQ documentation, is in [ALLSCAN-README.md](ALLSCAN-README.md).
+JimScan follows AllScan closely. I merge AllScan's updates, and JimScan's changes to AllScan's own files are kept small and marked `// JimScan`. When a fix would help every AllScan user, it goes back to NR9V as a pull request instead of living only in the fork. AllScan's original README, with its favorites, configuration and FAQ docs, is in [ALLSCAN-README.md](ALLSCAN-README.md).
 
 ## Credits and license
 
-JimScan is a fork of [AllScan](https://github.com/davidgsd/AllScan), © David Gleason (NR9V). Like AllScan, it is licensed under the [GNU GPL v3](LICENSE). If you share or modify it, please keep the license and the credit to AllScan.
+JimScan is a fork of [AllScan](https://github.com/davidgsd/AllScan), © David Gleason (NR9V). Like AllScan, it's licensed under the [GNU GPL v3](LICENSE). If you share or modify it, please keep the license and the credit to AllScan.
 
 Command templates follow [Allmon3](https://github.com/AllStarLink/Allmon3)'s format. Callsign data comes from [HamDB](https://hamdb.org) and [QRZ](https://www.qrz.com), and node statistics from [stats.allstarlink.org](https://stats.allstarlink.org).
 
-73 de KR4BPW
+73 de KR4BPW. Going to bed now. Probably.
