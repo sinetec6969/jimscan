@@ -17,19 +17,34 @@ function jimSettingsDefaults() {
 }
 
 // Effective settings: defaults overlaid with the saved file, each value validated.
-function jimSettings() {
+function jimSettings($reload=false) {
 	static $cache = null;
-	if($cache !== null)
+	if($cache !== null && !$reload)
 		return $cache;
 	$s = jimSettingsDefaults();
 	$saved = json_decode((string)@file_get_contents(JIM_SETTINGSFILE), true);
 	if(is_array($saved))
-		foreach($saved as $k => $v)
-			if(array_key_exists($k, $s))
-				$s[$k] = $v;
+		$s = jimSettingsOverlay($s, $saved);
 	$err = [];
 	return $cache = jimSettingsClean($s, $err);
 }
+
+// Copy known keys from $d into $s; the alerts block (and its triggers) is merged key by key.
+function jimSettingsOverlay($s, $d) {
+	foreach($d as $k => $v) {
+		if(!array_key_exists($k, $s))
+			continue;
+		if($k === 'alerts' && is_array($v)) {
+			$trig = array_merge((array)($s['alerts']['triggers'] ?? []), is_array($v['triggers'] ?? null) ? $v['triggers'] : []);
+			$s['alerts'] = array_merge((array)$s['alerts'], $v, ['triggers' => $trig]);
+		} else {
+			$s[$k] = $v;
+		}
+	}
+	return $s;
+}
+
+define('JIM_ALERT_TRIGGERS', ['registration', 'network', 'temperature', 'power', 'services', 'astdb', 'nets']);
 
 function jimDisplayTz() {
 	return jimSettings()['display_tz'] ?: 'America/New_York';
@@ -37,7 +52,8 @@ function jimDisplayTz() {
 
 // Validate and normalize. Bad entries are dropped and described in $err.
 function jimSettingsClean($in, &$err) {
-	$out = ['display_tz' => '', 'lan_ranges' => [], 'usb_devices' => [], 'services' => []];
+	$out = ['display_tz' => '', 'lan_ranges' => [], 'usb_devices' => [], 'services' => [], 'followed_nets' => [],
+		'alerts' => []];
 	$tz = trim((string)($in['display_tz'] ?? ''));
 	if($tz !== '') {
 		if(in_array($tz, DateTimeZone::listIdentifiers(DateTimeZone::ALL_WITH_BC), true))
@@ -73,6 +89,54 @@ function jimSettingsClean($in, &$err) {
 			$err[] = "\"$svc\" is not a systemd unit name";
 		elseif(!in_array($svc, $out['services'], true))
 			$out['services'][] = $svc;
+	}
+	foreach((array)($in['followed_nets'] ?? []) as $id)
+		if(is_string($id) && preg_match('/^[a-z0-9][a-z0-9-]{0,39}$/', $id) && !in_array($id, $out['followed_nets'], true))
+			$out['followed_nets'][] = $id;
+	$out['alerts'] = jimAlertsClean((array)($in['alerts'] ?? []), $err);
+	return $out;
+}
+
+// Alert settings. Same rules as clean_alerts() in tools/jimscan_settings.py; problems are added to $err.
+function jimAlertsClean($a, &$err) {
+	$url = rtrim(trim((string)($a['ntfy_url'] ?? '')), '/');
+	$topic = trim((string)($a['ntfy_topic'] ?? ''));
+	$token = trim((string)($a['ntfy_token'] ?? ''));
+	$out = ['enabled' => ($a['enabled'] ?? false) === true, 'ntfy_url' => 'https://ntfy.sh', 'ntfy_topic' => '',
+		'ntfy_token' => '', 'temp_c' => 75, 'net_minutes' => 10, 'triggers' => []];
+	if($url !== '') {
+		if(preg_match('#^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?$#', $url))
+			$out['ntfy_url'] = $url;
+		else
+			$err[] = "\"$url\" is not a valid ntfy server address (e.g. https://ntfy.sh)";
+	}
+	if($topic !== '') {
+		if(preg_match('/^[A-Za-z0-9_-]{1,64}$/', $topic))
+			$out['ntfy_topic'] = $topic;
+		else
+			$err[] = 'An ntfy topic may contain only letters, digits, - and _ (up to 64)';
+	}
+	if($token !== '') {
+		if(preg_match('/^[A-Za-z0-9_.-]{1,128}$/', $token))
+			$out['ntfy_token'] = $token;
+		else
+			$err[] = 'The ntfy access token has unexpected characters';
+	}
+	$t = $a['temp_c'] ?? 75;
+	if(is_int($t) && $t >= 50 && $t <= 95)
+		$out['temp_c'] = $t;
+	else
+		$err[] = 'Temperature alert must be 50-95 °C';
+	$m = $a['net_minutes'] ?? 10;
+	if(is_int($m) && $m >= 1 && $m <= 120)
+		$out['net_minutes'] = $m;
+	else
+		$err[] = 'Net reminder must be 1-120 minutes before';
+	foreach(JIM_ALERT_TRIGGERS as $k)
+		$out['triggers'][$k] = ($a['triggers'][$k] ?? true) !== false;
+	if($out['enabled'] && $out['ntfy_topic'] === '') {
+		$out['enabled'] = false;
+		$err[] = 'Choose an ntfy topic before turning alerts on';
 	}
 	return $out;
 }
@@ -123,10 +187,12 @@ function jimSettingsSave($s) {
 	$tmp = JIM_SETTINGSFILE . '.' . getmypid() . '.tmp';
 	if(@file_put_contents($tmp, json_encode($s, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n") === false)
 		return false;
-	@chmod($tmp, 0664);
-	if(file_exists(JIM_SETTINGSFILE))
-		@copy(JIM_SETTINGSFILE, JIM_SETTINGSFILE . '.bak');
-	return @rename($tmp, JIM_SETTINGSFILE);
+	@chmod($tmp, 0660); // may hold the ntfy access token
+	if(file_exists(JIM_SETTINGSFILE) && @copy(JIM_SETTINGSFILE, JIM_SETTINGSFILE . '.bak'))
+		@chmod(JIM_SETTINGSFILE . '.bak', 0660);
+	$ok = @rename($tmp, JIM_SETTINGSFILE);
+	jimSettings(true);
+	return $ok;
 }
 
 // LAN ranges in the Apache rule now in effect (installed by the last deploy.sh), excluding the fixed ones.
@@ -165,4 +231,30 @@ function jimUsbScan() {
 	}
 	ksort($out);
 	return array_values($out);
+}
+
+// Send one notification through ntfy (https://ntfy.sh or a self-hosted server). Returns '' or an error.
+// The collector sends the real alerts (tools/jimscan-collect.py); this is for the Station page's test button.
+function jimNtfySend($alerts, $title, $message, $tags='', $priority=3) {
+	if(empty($alerts['ntfy_topic']))
+		return 'No ntfy topic set';
+	$title = str_replace(["\r", "\n"], ' ', $title);
+	if(preg_match('/[^\x20-\x7E]/', $title)) // headers are ASCII; ntfy decodes RFC 2047 encoded-words
+		$title = '=?UTF-8?B?' . base64_encode($title) . '?=';
+	$h = ["Title: $title", "Priority: $priority", 'Content-Type: text/plain; charset=utf-8'];
+	if($tags !== '')
+		$h[] = "Tags: $tags";
+	if(!empty($alerts['ntfy_token']))
+		$h[] = "Authorization: Bearer {$alerts['ntfy_token']}";
+	$ch = curl_init("{$alerts['ntfy_url']}/{$alerts['ntfy_topic']}");
+	curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $message, CURLOPT_HTTPHEADER => $h,
+		CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 10, CURLOPT_CONNECTTIMEOUT => 6,
+		CURLOPT_USERAGENT => 'JimScan/0.4']);
+	$r = curl_exec($ch);
+	$code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+	$e = curl_error($ch);
+	curl_close($ch);
+	if($r === false)
+		return "Could not reach {$alerts['ntfy_url']}: $e";
+	return $code >= 200 && $code < 300 ? '' : "ntfy answered HTTP $code" . ($code == 401 || $code == 403 ? ' (check the access token)' : '');
 }

@@ -31,11 +31,13 @@ Where JimScan is headed, roughly in order. Each milestone ends with a **Done whe
 
 **Done when:** a fresh ASL3 Pi goes from `curl … | bash` to a working JimScan without opening an editor, and CI is green.
 
-## v0.4: Alerts and net auto-tune
+## v0.4: Alerts and net auto-tune ✅ (built; waiting on a real net and a real DST change)
 
 *Goal: the station tells you when something matters, and catches your nets for you.*
 
-- **Notifications** through [ntfy](https://ntfy.sh) (free, no account; self-hosting works too), with Pushover as an option. The collector sends them, so they work with no browser open. Triggers, each of which can be turned on or off:
+**Status:** built and tested with simulated clocks, a fake ntfy server and a fake Asterisk, including the March 2027 change. Not yet seen on air: a real auto-monitored net, and a real daylight-saving change (the next US one is March 14, 2027). Pushover isn't done; ntfy covers it for now.
+
+- ✅ **Notifications** through [ntfy](https://ntfy.sh) (free, no account; self-hosting works too), with Pushover as an option. The collector sends them, so they work with no browser open. Triggers, each of which can be turned on or off:
   - the node is no longer registered, or the network stops seeing it
   - Pi CPU temperature is high, or undervoltage or throttling is happening now
   - a monitored service stops (Asterisk, Tailscale, …)
@@ -43,9 +45,9 @@ Where JimScan is headed, roughly in order. Each milestone ends with a **Done whe
   - "Net starts in 10 minutes" for the nets you follow
 
   Each alert is rate-limited and sends a single "recovered" message when things are fine again.
-- **Follow a net** with a ☆ on the Nets page. Followed nets get reminders and are listed first.
-- **Auto-monitor a net**: one button creates entries in AllScan's existing scheduler (`include/scheduleUtils.php`, `astapi/schedule.php`): **monitor** at the start, **disconnect** at the published end. It never transceives, so you join a directed net deliberately.
-- **Daylight-saving resync**: the scheduler runs on local time, but many nets are published in UTC and move an hour twice a year. JimScan re-creates its own schedule entries when the offset changes, and leaves entries you made by hand alone.
+- ✅ **Follow a net** with a ☆ on the Nets page. Followed nets get reminders, and a **mine only** switch shows just your nets.
+- ✅ **Auto-monitor a net**: one button creates entries in AllScan's existing scheduler (`include/scheduleUtils.php`, `astapi/schedule.php`): **monitor** at the start, **disconnect** at the published end. It never transceives, so you join a directed net deliberately. It also never interrupts your own links: it skips the start if you're already linked, and at the end disconnects only a link it started that is still monitor-only.
+- ✅ **Daylight-saving resync**: the scheduler runs on local time, but many nets are published in UTC and move an hour twice a year. JimScan re-times its own schedule entries every minute from the net schedule, and leaves entries you made by hand alone.
 
 **Done when:** a followed net sends a reminder, gets monitored at its start and disconnected at its end, and does the same at the right local time after a daylight-saving change.
 

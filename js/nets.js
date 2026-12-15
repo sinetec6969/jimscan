@@ -15,10 +15,29 @@
 		.formatToParts(new Date(ms)).find(p => p.type === 'timeZoneName')?.value || TZ;
 	const STATUS = {organizer: ['good', 'organizer'], directory: ['warn', 'directory'], unverified: ['bad', 'unverified']};
 	let nets = [], meta = {}, stats = {};
+	// Follow (reminders through alerts) and auto-monitor (AllScan scheduler) state from api/netprefs.php
+	let prefs = {followed: [], auto: {}, scheduler: false, runner: false, can_follow: false, can_auto: false, alerts: false};
+	const followed = n => prefs.followed.includes(n.id);
+	const auto = n => prefs.auto[n.id];
+	const autoOn = n => !!auto(n) && auto(n).monitor !== false;
 
 	function visible() {
 		const all = document.getElementById('showUnverified').checked;
-		return nets.filter(n => all || n.status === 'organizer');
+		const mine = document.getElementById('onlyFollowed').checked;
+		return nets.filter(n => (all || n.status === 'organizer') && (!mine || followed(n) || autoOn(n)));
+	}
+
+	function prefButtons(n) {
+		let h = '';
+		if(prefs.can_follow)
+			h += `<button type="button" class="${followed(n) ? 'on' : ''}" data-pref="follow" data-net="${esc(n.id)}"
+				title="${prefs.alerts ? 'Send me a reminder before this net starts' : 'Mark this net. Reminders need alerts turned on (Station page)'}"
+				>${followed(n) ? '★ Following' : '☆ Follow'}</button>`;
+		if(prefs.can_auto && localNode)
+			h += `<button type="button" class="${autoOn(n) ? 'on' : ''}" data-pref="auto" data-net="${esc(n.id)}"
+				title="Monitor (receive only) when this net starts and disconnect from it when it ends, every week"
+				>${autoOn(n) ? '⟳ Auto-monitor on' : '⟳ Auto-monitor'}</button>`;
+		return h ? `<div class="row netprefs" style="margin-top:6px">${h}</div>` : '';
 	}
 
 	function nodeButtons(n) {
@@ -51,6 +70,7 @@
 <div class="row"><strong>${when}</strong><span class="muted">published ${esc(S.publishedLabel(n, o.start))}</span></div>
 <div class="row" style="margin-top:6px">Node ${nodeButtons(n)}</div>
 ${statLine(n.nodes[0])}
+${prefButtons(n)}
 <div class="row muted" style="margin-top:6px;font-size:12px"><span class="pill ${cls}">${label}</span>
 <a href="${esc(n.source)}" target="_blank" rel="noopener">source</a>${n.notes ? ' &middot; ' + esc(n.notes) : ''}</div>
 </div>`;
@@ -80,7 +100,8 @@ ${statLine(n.nodes[0])}
 			for(const [i, o] of (byDay[d] || []).entries()) {
 				const past = o.end < now ? ' class="dim"' : '';
 				t += `<tr${past}><td>${i === 0 ? `<strong${d === today ? ' style="color:var(--accent)"' : ''}>${d}</strong>` : ''}</td>`
-					+ `<td>${hm(o.start)}</td><td>${esc(o.net.name)} <span class="pill ${(STATUS[o.net.status] || [''])[0]}">${o.net.status}</span></td>`
+					+ `<td>${hm(o.start)}</td><td>${followed(o.net) ? '<span title="following">★</span> ' : ''}`
+					+ `${autoOn(o.net) ? '<span title="auto-monitor">⟳</span> ' : ''}${esc(o.net.name)} <span class="pill ${(STATUS[o.net.status] || [''])[0]}">${o.net.status}</span></td>`
 					+ `<td>${o.net.nodes.map(esc).join(' / ')}</td><td class="muted">${esc(S.publishedLabel(o.net, o.start))}</td></tr>`;
 			}
 		}
@@ -114,14 +135,60 @@ ${statLine(n.nodes[0])}
 		jim.toast((await r.text()).trim().slice(0, 200) || `HTTP ${r.status}`, 4000);
 	}
 
+	async function loadPrefs() {
+		try {
+			prefs = await jim.api('/api/netprefs.php');
+		} catch(e) { /* buttons stay hidden */ }
+	}
+
+	async function setPref(btn) {
+		const n = nets.find(x => x.id === btn.dataset.net);
+		if(!n)
+			return;
+		const body = {net: n.id};
+		if(btn.dataset.pref === 'follow') {
+			body.follow = !followed(n);
+		} else {
+			body.auto = !autoOn(n);
+			if(body.auto) {
+				if(!prefs.scheduler)
+					return jim.toast('Auto-monitor uses AllScan\'s scheduler: an Admin turns on "Scheduled Connects" on the Cfgs page first.', 7000);
+				if(!confirm(`Auto-monitor ${n.name}?\n\nEvery week node ${localNode} will MONITOR node ${n.nodes[0]} (receive only) when the net starts,`
+					+ ` and disconnect from node ${n.nodes[0]} when it ends. Other links are left alone. Nothing transmits.`
+					+ `\n\nThe entries appear in the Schedule list on the Scan page, where you can pause or remove them.`))
+					return;
+			}
+		}
+		btn.disabled = true;
+		try {
+			prefs = await jim.api('/api/netprefs.php', {method: 'POST',
+				headers: {'X-JimScan': '1', 'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+			if(body.auto === true)
+				jim.toast('Scheduled: ' + (prefs.added || []).join('; ') + (prefs.runner ? '' : '. Warning: the scheduler hasn\'t run in the last 3 minutes'), 8000);
+			else if(body.follow === true && !prefs.alerts)
+				jim.toast('Following. To get a reminder before it starts, turn on alerts on the Station page.', 6000);
+		} catch(e) {
+			jim.toast(e.message, 6000);
+		}
+		render();
+	}
+
 	page.addEventListener('click', e => {
 		const b = e.target.closest('button[data-act]');
 		if(b)
 			act(b);
+		const p = e.target.closest('button[data-pref]');
+		if(p)
+			setPref(p);
 	});
 	document.getElementById('showUnverified').addEventListener('change', render);
+	document.getElementById('onlyFollowed').addEventListener('change', e => {
+		localStorage.setItem('jimNetsMine', e.target.checked ? '1' : '');
+		render();
+	});
+	document.getElementById('onlyFollowed').checked = !!localStorage.getItem('jimNetsMine');
 
-	fetch(jim.base() + '/data/nets.json', {cache: 'no-cache'}).then(r => r.json()).then(d => {
+	Promise.all([fetch(jim.base() + '/data/nets.json', {cache: 'no-cache'}).then(r => r.json()), loadPrefs()]).then(([d]) => {
 		meta = d;
 		nets = d.nets;
 		refreshStats(render());

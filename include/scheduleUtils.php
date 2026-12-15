@@ -6,7 +6,7 @@
 // server user's crontab. An admin enables/disables the scheduler with the 'Scheduled Connects'
 // cfg on the Cfgs page, which also adds/removes that cron entry. Disabled by default.
 
-define('SCHED_FILE', '/etc/jimscan/schedule.json'); // JimScan
+defined('SCHED_FILE') || define('SCHED_FILE', '/etc/jimscan/schedule.json'); // JimScan (tests may point it elsewhere)
 // Written by runSchedule.php each time it runs. Used by the UI to detect a missing cron entry
 define('SCHED_HEARTBEAT', '/etc/jimscan/schedule.heartbeat'); // JimScan
 define('SCHED_MAX_ENTRIES', 50);
@@ -103,7 +103,8 @@ function schedDescribe($e) {
 	global $schedActions;
 	$names = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 	$d = count($e['days']) == 7 ? 'Daily' : implode(',', array_map(function($i) use ($names) { return $names[$i]; }, $e['days']));
-	return $schedActions[$e['action']] . ' ' . ($e['node'] === '0' ? 'all' : $e['node'])
+	return (!empty($e['jimname']) ? "Auto-monitor {$e['jimname']}: " : '') // JimScan
+		. $schedActions[$e['action']] . ' ' . ($e['node'] === '0' ? 'all' : $e['node'])
 		. ($e['perm'] ? ' (perm)' : '') . ' at ' . $e['time'] . ' ' . $d;
 }
 

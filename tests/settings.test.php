@@ -69,6 +69,27 @@ ok(strpos($conf, 'tailnet and localhost only') !== false && !preg_match('/Requir
 $builtin = json_decode(shell_exec('python3 -I -c ' . escapeshellarg('import json,sys; sys.path.insert(0, sys.argv[1]); import jimscan_settings as j; print(json.dumps(j.BUILTIN))') . ' ' . escapeshellarg("$root/tools")), true);
 ok($builtin == json_decode(file_get_contents("$root/data/settings-default.json"), true), 'data/settings-default.json matches the collector built-in defaults');
 
+// Alerts: PHP (web form) and Python (collector, which re-reads the web-written file) clean them the same way
+$alertCases = [
+	['enabled' => true, 'ntfy_topic' => 'pi-node-7f3k9q2x'],
+	['enabled' => true, 'ntfy_topic' => ''],
+	['enabled' => true, 'ntfy_topic' => 'has space', 'ntfy_url' => 'https://ntfy.example.org/'],
+	['ntfy_topic' => 'x', 'ntfy_url' => "https://ntfy.sh\r\nX-Evil: 1"],
+	['ntfy_topic' => 'x', 'ntfy_url' => 'javascript:alert(1)', 'ntfy_token' => "tk\nAuthorization: x"],
+	['ntfy_topic' => 'x', 'ntfy_token' => 'tk_AbC.123-x', 'temp_c' => 200, 'net_minutes' => 0],
+	['ntfy_topic' => 'x', 'temp_c' => '70', 'net_minutes' => 15.5, 'triggers' => ['nets' => false, 'bogus' => false]],
+	['enabled' => 'yes', 'ntfy_topic' => '../../etc'],
+];
+$pyAlerts = json_decode(shell_exec('python3 -I -c ' . escapeshellarg('import json,sys; sys.path.insert(0, sys.argv[1]); import jimscan_settings as j; print(json.dumps([j.clean_alerts(c) for c in json.loads(sys.argv[2])]))')
+	. ' ' . escapeshellarg("$root/tools") . ' ' . escapeshellarg(json_encode($alertCases))), true);
+foreach($alertCases as $i => $c) {
+	$e = [];
+	$php = jimAlertsClean($c, $e);
+	ok($php == $pyAlerts[$i], "alerts case $i: PHP and Python agree" . ($e ? ' (refused: ' . count($e) . ' problem(s))' : ''));
+	ok(!preg_match('/[\r\n]/', json_encode($php)) && preg_match('#^https?://[A-Za-z0-9.-]+#', $php['ntfy_url']), "alerts case $i: no header injection");
+	ok(!$php['enabled'] || $php['ntfy_topic'] !== '', "alerts case $i: never on without a topic");
+}
+
 array_map('unlink', glob("$tmp/*"));
 rmdir($tmp);
 echo "$n tests passed\n";

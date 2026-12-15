@@ -24,6 +24,7 @@ echo <<<HTML
 <div class="toolbar">
   <h1 class="grow" style="margin:0">Nets</h1>
   <span class="muted" id="clock"></span>
+  <label class="muted"><input type="checkbox" id="onlyFollowed"> mine only</label>
   <label class="muted"><input type="checkbox" id="showUnverified" checked> show unverified</label>
 </div>
 <h2>On now</h2>

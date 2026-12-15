@@ -48,6 +48,7 @@ After deploying, an Admin can change everything on the **Station** page:
 | Radio interface | The USB chips the Status page checks for. Devices attached now are listed, and likely radio chips (C-Media CM1xx audio, CH340 / FTDI / CP210x serial, AIOC) are marked, so you pick them with **Add**. The default is a SHARI (`0d8c:0012`, `1a86:7523`). |
 | Time zone | The zone the Nets page shows times in. Nets keep their own published zones. |
 | Services | The systemd units shown on the Status page. |
+| Alerts | Push notifications through [ntfy](https://ntfy.sh): the server (ntfy.sh or your own), a topic name that's hard to guess (the **Random** button makes one), an optional access token, and which problems to report. **Send a test alert** checks it before you save. The token is never sent back to the browser. |
 | Home network access | The private LAN ranges allowed to reach `/jimscan/`. Your tailnet (`100.64.0.0/10`) and the Pi itself are always allowed, and public ranges are refused. Changing who can reach JimScan needs root, so a LAN change takes effect at the next `sudo ./deploy.sh`. The page shows when one is pending. |
 
 Settings are stored in `/etc/jimscan/settings.json`, with the previous version kept as `settings.json.bak`.
@@ -76,6 +77,14 @@ An Apache message like `AH00558: Could not reliably determine the server's fully
 3. Add favorites from the Scan page, or copy `favorites*.ini` files into `/var/www/html/jimscan/`. The format is AllScan's: see [ALLSCAN-README.md](ALLSCAN-README.md).
 4. Optional: in **Logbook → Settings** (Admin), enter a QRZ login for QRZ lookups (HamDB is used otherwise). The password is stored only on the Pi, in `/etc/jimscan/secrets.ini`, and is never sent to the browser.
 5. Optional: on the **Commands** page, an Admin can edit the command templates. Until then, your Allmon3 templates (`/etc/allmon3/web.ini`) or the bundled defaults are used.
+6. Optional: turn on **Alerts** on the Station page, and ☆ **Follow** your nets on the Nets page to get reminders.
+7. Optional: to **auto-monitor** nets, an Admin turns on **Scheduled Connects** on the Cfgs page (AllScan's scheduler, which JimScan uses). Then click ⟳ **Auto-monitor** on a net. The entries show up in the Schedule list on the Scan page, where you can pause or delete them.
+
+### How auto-monitor behaves
+
+- At the net's start, your node **monitors** (receives only) the net's node. If you're already linked to it, that link is left as it is.
+- At the net's published end, it disconnects **only that link**, and only if auto-monitor started it and it is still monitor-only. If you switched to transceive to check in, you stay connected. Your other links are never touched.
+- The entries are re-timed every minute from the net schedule, so nets published in UTC or another zone stay at the right local time across daylight-saving changes. Entries you paused stay paused.
 
 ## Permissions
 
@@ -86,6 +95,8 @@ JimScan uses AllScan's users and permission levels (Cfgs → Users), with two st
 | Scan, Nets, Status | As in AllScan: viewing needs Read-Only and connect buttons need Read/Modify, from the user's level or Public Permission. |
 | Logbook | A logged-in user with Read/Modify or higher. |
 | Commands | A logged-in user with Full or higher. Only an Admin can edit templates. |
+| Follow a net | A logged-in user with Full or higher. |
+| Auto-monitor a net | Read/Modify or higher (the same as AllScan's Schedule button), with Scheduled Connects turned on. |
 | Station | Admin only. |
 
 The Logbook and Commands pages never work for logged-out visitors, whatever Public Permission is set to.
@@ -114,7 +125,9 @@ Do **not** use AllScan's web updater on a JimScan install. It has been removed f
 |---|---|
 | Web app | `/var/www/html/jimscan/` |
 | Database (users, settings, logbook) | `/etc/jimscan/jimscan.db` |
-| Station settings | `/etc/jimscan/settings.json` |
+| Station settings (incl. alerts, followed nets) | `/etc/jimscan/settings.json` (mode 660: it may hold the ntfy token) |
+| Schedule (AllScan's, with auto-monitor entries) | `/etc/jimscan/schedule.json`; links auto-monitor started: `/etc/jimscan/netauto.json` |
+| Alert state | `/run/jimscan/alerts.json` (cleared at reboot) |
 | QRZ login | `/etc/jimscan/secrets.ini` |
 | Command templates / command log | `/etc/jimscan/commands.ini`, `/etc/jimscan/commands.log` |
 | Stats and lookup cache | `/etc/jimscan/cache/` |

@@ -3,7 +3,7 @@
 **An AllStarLink node dashboard for the Raspberry Pi: scanning, net times, station status, a logbook and node commands in one phone-friendly page.**
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
-![Version](https://img.shields.io/badge/version-0.3-informational)
+![Version](https://img.shields.io/badge/version-0.4-informational)
 [![CI](https://github.com/sinetec6969/jimscan/actions/workflows/ci.yml/badge.svg)](https://github.com/sinetec6969/jimscan/actions/workflows/ci.yml)
 ![Built on AllScan](https://img.shields.io/badge/built%20on-AllScan-green)
 
@@ -25,7 +25,7 @@ JimScan started on one station (KR4BPW, a Pi 5 with a SHARI on ASL3). We're shar
 
 **Scan.** AllScan's favorites and connect controls work as before. The stats columns (Keyed, Rx%, LCnt) fill in the moment the page opens, from a shared cache that a background job keeps fresh, instead of one node at a time. A color key explains every highlight. Each connected node gets **✎ Log** and **⌘ Cmd** links.
 
-**Nets** ([screenshot](docs/screenshots/jimscan-nets.png)). "On now", "Up next" and a week view. Every net keeps its *published* time zone (UTC, Pacific, Alaska…) and is converted in your browser, so daylight-saving changes just work. Each net's hub shows its live link count, and Monitor/Connect buttons ask before doing anything.
+**Nets** ([screenshot](docs/screenshots/jimscan-nets.png)). "On now", "Up next" and a week view. Every net keeps its *published* time zone (UTC, Pacific, Alaska…) and is converted in your browser, so daylight-saving changes just work. Each net's hub shows its live link count, and Monitor/Connect buttons ask before doing anything. **☆ Follow** a net to get a reminder on your phone before it starts. **⟳ Auto-monitor** has your node listen in (receive only) when the net starts and drop the link when it ends, every week, at the right local time even after a daylight-saving change. It never touches a connection you made yourself.
 
 **Status** ([screenshot](docs/screenshots/jimscan-status.png)). Cards for:
 - the Pi: temperature, undervoltage, memory and disk
@@ -43,11 +43,13 @@ Below them, a health check of your favorites list (active, quiet, registered or 
 
 **Station** (Admin). Set the radio interface (attached USB chips are listed, so you pick instead of typing IDs), the time zone, the services shown on Status, and which home networks may reach JimScan. Only private ranges are accepted.
 
+**Alerts.** Push notifications through [ntfy](https://ntfy.sh) (free, no account) when the node drops its registration, the Pi runs hot or is short on power, the radio interface is unplugged, a service stops, or a followed net is about to start. One message when a problem starts and one when it clears, sent from the Pi, so no browser needs to be open.
+
 **Look.** Dark and light themes, a layout that works on a phone, and an icon for your home screen.
 
 ## Project status
 
-**Early: v0.3.** It runs every day on one station, and its main features have automated tests. It hasn't been tried on other hardware yet: a Pi 4, other radio interfaces, or HamVOIP. Expect rough edges, and please tell us about them.
+**Early: v0.4.** It runs every day on one station, and its main features have automated tests. It hasn't been tried on other hardware yet: a Pi 4, other radio interfaces, or HamVOIP. Expect rough edges, and please tell us about them.
 
 ## Quick start
 
@@ -66,7 +68,7 @@ Details for each milestone are in **[ROADMAP.md](ROADMAP.md)**.
 | Milestone | What it brings |
 |---|---|
 | **v0.3: Easy setup** ✅ | The Station page instead of editing files, a one-line installer and an uninstaller, and automatic tests on GitHub |
-| **v0.4: Alerts and net auto-tune** | Phone notifications (node down, Pi too hot, "your net starts in 10 minutes"), and one click to monitor a net automatically when it starts |
+| **v0.4: Alerts and net auto-tune** ✅ | Phone notifications (node down, Pi too hot, "your net starts in 10 minutes"), and one click to monitor a net automatically when it starts |
 | **v0.5: Logbook upgrades** | Logging the actual station's call on hubs, upload to QRZ Logbook, LoTW export, and contact stats |
 | **v0.6: History and graphs** | Trends for temperature, links and registration, and which nets were busiest |
 | **Ongoing: giving back** | Offering general fixes to AllScan as small pull requests |

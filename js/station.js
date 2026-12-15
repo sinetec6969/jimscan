@@ -56,6 +56,47 @@
 			$('lanApplied').innerHTML += '<p class="warnbox">With no LAN ranges, JimScan is reachable only over Tailscale and from the Pi itself.</p>';
 	}
 
+	function alertsBody() {
+		const trig = {};
+		document.querySelectorAll('[data-trig]').forEach(c => trig[c.dataset.trig] = c.checked);
+		const tok = $('alToken').value.trim();
+		return {enabled: $('alEnabled').checked, ntfy_url: $('alUrl').value.trim(), ntfy_topic: $('alTopic').value.trim(),
+			ntfy_token: tok === '' ? null : tok, clear_token: tok === '' && $('alToken').dataset.clear === '1',
+			temp_c: parseInt($('alTemp').value, 10), net_minutes: parseInt($('alNetMin').value, 10), triggers: trig};
+	}
+
+	function renderAlerts(a) {
+		$('alEnabled').checked = a.enabled;
+		$('alUrl').value = a.ntfy_url;
+		$('alTopic').value = a.ntfy_topic;
+		$('alToken').value = '';
+		$('alToken').dataset.clear = '';
+		$('alTokenNote').innerHTML = a.has_token ? 'a token is saved (leave empty to keep it) <button type="button" id="alClear">Remove</button>' : '';
+		$('alTemp').value = a.temp_c;
+		$('alNetMin').value = a.net_minutes;
+		document.querySelectorAll('[data-trig]').forEach(c => c.checked = a.triggers[c.dataset.trig] !== false);
+		const f = data.settings.followed_nets.map(id => data.nets[id] || id);
+		$('alFollowed').innerHTML = f.length ? `(following: ${f.map(esc).join(', ')})`
+			: '(follow nets with ☆ on the <a href="nets.php">Nets</a> page)';
+		const st = data.alerts_status;
+		$('alStatus').innerHTML = !a.enabled ? '' : !st || !st.enabled ? '<span class="muted">the collector picks this up within 30 s</span>'
+			: (st.error ? `<span class="pill bad">last send failed</span> ${esc(st.error)} ` : '')
+			+ (Object.keys(st.active || {}).length ? `<span class="pill warn">active</span> ${Object.values(st.active).map(esc).join('; ')} ` : '<span class="pill good">all clear</span> ')
+			+ (st.last ? `<span class="muted">last sent ${new Date(st.last.at * 1000).toLocaleString()}: ${esc(st.last.title)}</span>` : '');
+	}
+
+	async function testAlert() {
+		$('alTest').disabled = true;
+		try {
+			await jim.api('/api/settings.php?a=test', {method: 'POST',
+				headers: {'X-JimScan': '1', 'Content-Type': 'application/json'}, body: JSON.stringify({alerts: alertsBody()})});
+			jim.toast('Test alert sent. Check your phone.', 5000);
+		} catch(e) {
+			jim.toast(e.message, 8000);
+		}
+		$('alTest').disabled = false;
+	}
+
 	function fill(s) {
 		$('tz').value = s.display_tz;
 		usb = s.usb_devices.map(d => ({...d}));
@@ -64,6 +105,7 @@
 		renderTz();
 		renderUsb();
 		renderLan();
+		renderAlerts(s.alerts);
 	}
 
 	async function load() {
@@ -79,7 +121,8 @@
 	}
 
 	async function save() {
-		const body = {display_tz: $('tz').value.trim(), usb_devices: usb, services: lines('services'), lan_ranges: lines('lan')};
+		const body = {display_tz: $('tz').value.trim(), usb_devices: usb, services: lines('services'), lan_ranges: lines('lan'),
+			alerts: alertsBody()};
 		$('stErr').innerHTML = '';
 		try {
 			const r = await jim.api('/api/settings.php', {method: 'POST',
@@ -101,6 +144,21 @@
 	$('lan').addEventListener('input', changed);
 	$('svcDefaults').addEventListener('click', () => { $('services').value = data.defaults.services.join('\n'); changed(); });
 	$('saveBtn').addEventListener('click', save);
+	$('alertsCard').addEventListener('input', changed);
+	$('alertsCard').addEventListener('change', changed);
+	$('alTest').addEventListener('click', testAlert);
+	$('alGen').addEventListener('click', () => {
+		const b = crypto.getRandomValues(new Uint8Array(8));
+		$('alTopic').value = 'jimscan-' + [...b].map(x => 'abcdefghjkmnpqrstuvwxyz23456789'[x % 31]).join('');
+		changed();
+	});
+	$('alertsCard').addEventListener('click', ev => {
+		if(ev.target.id === 'alClear') {
+			$('alToken').dataset.clear = '1';
+			$('alTokenNote').textContent = 'the token will be removed when you save';
+			changed();
+		}
+	});
 	document.addEventListener('click', ev => {
 		const t = ev.target;
 		if(t.dataset.del !== undefined) {

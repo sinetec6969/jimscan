@@ -11,18 +11,21 @@ That is gentle: at most WARM_PER_RUN requests a run (6 a minute), only for entri
 and none while a JimScan page is itself fetching stats (ASL allows about 30 requests a minute per address).
 
   jimscan-collect.py            write the status file
-  jimscan-collect.py --print    print JSON to stdout instead (for testing; some checks need root)
+  jimscan-collect.py --print    print JSON to stdout instead (for testing; some checks need root; sends no alerts)
+
+If alerts are turned on (Station page), it also sends push notifications through ntfy (tools/jimscan_alerts.py).
 """
 import glob, json, os, re, shutil, socket, subprocess, sys, time, urllib.error, urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import jimscan_settings  # noqa: E402  (installed next to this script)
+import jimscan_alerts  # noqa: E402
 
 OUT = "/run/jimscan/status.json"
 NET_INTERVAL = 300
 SETTINGS = "/etc/jimscan/settings.json"  # Station page; defaults in data/settings-default.json
 ASTDB = "/var/lib/asterisk/astdb.txt"
-UA = "JimScan-collector/0.1.1"
+UA = "JimScan-collector/0.4"
 WEB_DIR = "/var/www/html/jimscan"
 DEFAULTS = WEB_DIR + "/data/settings-default.json"
 ASL_CACHE = "/etc/jimscan/cache/asl"
@@ -282,6 +285,10 @@ def main():
     status["network"] = network(node, prev.get("network"))
     if not to_stdout:
         status["stats_cache"] = warm_cache()
+        try:
+            status["alerts"] = jimscan_alerts.run(status, cfg, WEB_DIR)
+        except Exception as e:  # alerts must never stop the status file
+            status["alerts"] = {"enabled": cfg["alerts"]["enabled"], "error": f"alerts failed: {e}"[:200]}
     js = json.dumps(status, indent=1)
     if to_stdout:
         print(js)

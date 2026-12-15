@@ -191,3 +191,10 @@ font-size:12px; white-space:pre-wrap; word-break:break-word; }
 #stationPage .row { flex-wrap:wrap; }
 #stationPage .row input[type=text] { width:auto; flex:0 1 auto; }
 #stationPage #tz { min-width:16em; }
+/* Nets: follow / auto-monitor toggles */
+.netprefs button { font-size:12px; padding:3px 9px; }
+.netprefs button.on { background:var(--accent); color:#fff; border-color:var(--accent); }
+#stationPage .altrig { display:flex; flex-direction:column; gap:6px; margin:6px 0; }
+#stationPage .altrig input[type=number], #stationPage #alertsCard input[type=password] { width:auto; }
+#stationPage #alertsCard label.row { gap:6px; }
+#stationPage #alertsCard label { font-size:14px; }

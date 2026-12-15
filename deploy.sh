@@ -29,7 +29,7 @@ rm -rf "$DATA/cache/nodestats"   # replaced by cache/asl in v0.1.1
 [ -f "$DATA/secrets.ini" ] && chgrp www-data "$DATA/secrets.ini" && chmod 660 "$DATA/secrets.ini"
 # Station settings (edited on the Station page). First deploy: detect the home LAN and time zone.
 python3 -I "$SRC/tools/jimscan_settings.py" ensure "$DATA/settings.json" "$SRC/data/settings-default.json"
-chgrp www-data "$DATA/settings.json" && chmod 664 "$DATA/settings.json"
+chgrp www-data "$DATA/settings.json" && chmod 660 "$DATA/settings.json"  # may hold the ntfy token
 
 echo "== Files -> $DEST"
 install -d -o root -g www-data -m 775 "$DEST"
@@ -65,6 +65,8 @@ if [ -f "$SRC/tools/jimscan-collect.py" ]; then
   install -d -o root -g root -m 755 /usr/local/lib/jimscan
   install -o root -g root -m 755 "$SRC/tools/jimscan-collect.py" /usr/local/lib/jimscan/jimscan-collect.py
   install -o root -g root -m 644 "$SRC/tools/jimscan_settings.py" /usr/local/lib/jimscan/jimscan_settings.py
+  install -o root -g root -m 644 "$SRC/tools/jimscan_nets.py" /usr/local/lib/jimscan/jimscan_nets.py
+  install -o root -g root -m 644 "$SRC/tools/jimscan_alerts.py" /usr/local/lib/jimscan/jimscan_alerts.py
   install -o root -g root -m 644 "$SRC/tools/jimscan-collect.service" "$SRC/tools/jimscan-collect.timer" /etc/systemd/system/
   systemctl daemon-reload
   systemctl enable --now jimscan-collect.timer

@@ -15,12 +15,20 @@ LAN_MARKER = "# @LAN_RANGES@"
 SKIP_IFACES = ("tailscale", "docker", "veth", "br-", "virbr", "lo")
 SERVICE_RE = re.compile(r"^[A-Za-z0-9@_.:-]{1,64}$")
 USB_RE = re.compile(r"^[0-9a-f]{4}:[0-9a-f]{4}$")
+NET_ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
+NTFY_URL_RE = re.compile(r"^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?$")
+TOPIC_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+TOKEN_RE = re.compile(r"^[A-Za-z0-9_.-]{1,128}$")
+TRIGGERS = ("registration", "network", "temperature", "power", "services", "astdb", "nets")
 # Used only if data/settings-default.json can't be read (keep in step with that file)
 BUILTIN = {
     "display_tz": "",
     "lan_ranges": [],
     "usb_devices": [{"id": "0d8c:0012", "name": "SHARI audio (CM108B)"}, {"id": "1a86:7523", "name": "SHARI serial (CH340)"}],
     "services": ["asterisk", "apache2", "allmon3", "tailscaled", "asl3-update-astdb.timer", "avahi-daemon"],
+    "followed_nets": [],
+    "alerts": {"enabled": False, "ntfy_url": "https://ntfy.sh", "ntfy_topic": "", "ntfy_token": "", "temp_c": 75,
+               "net_minutes": 10, "triggers": {t: True for t in TRIGGERS}},
 }
 
 
@@ -31,14 +39,14 @@ def load(settings_path, defaults_path):
         with open(defaults_path) as f:
             d = json.load(f)
         if isinstance(d, dict):
-            s.update({k: v for k, v in d.items() if k in s})
+            overlay(s, d)
     except (OSError, ValueError):
         pass
     try:
         with open(settings_path) as f:
             saved = json.load(f)
         if isinstance(saved, dict):
-            s.update({k: v for k, v in saved.items() if k in s})
+            overlay(s, saved)
     except (OSError, ValueError):
         pass
     s["lan_ranges"] = [str(n) for n in (lan_network(r) for r in s.get("lan_ranges") or []) if n]
@@ -48,7 +56,42 @@ def load(settings_path, defaults_path):
     s["services"] = [x for x in s.get("services") or [] if isinstance(x, str) and SERVICE_RE.match(x)]
     if not isinstance(s.get("display_tz"), str) or not valid_tz(s["display_tz"]):
         s["display_tz"] = ""
+    s["followed_nets"] = [x for x in s.get("followed_nets") or [] if isinstance(x, str) and NET_ID_RE.match(x)]
+    s["alerts"] = clean_alerts(s.get("alerts"))
     return s
+
+
+def overlay(s, d):
+    """Copy known keys from d into s; the alerts block (and its triggers) is merged key by key."""
+    for k, v in d.items():
+        if k not in s:
+            continue
+        if k == "alerts" and isinstance(v, dict):
+            trig = dict(s["alerts"].get("triggers") or {})
+            if isinstance(v.get("triggers"), dict):
+                trig.update(v["triggers"])
+            s["alerts"] = {**s["alerts"], **v, "triggers": trig}
+        else:
+            s[k] = v
+
+
+def clean_alerts(a):
+    """Validated alert settings. Same rules as jimSettingsClean() in include/JimSettings.php."""
+    d = BUILTIN["alerts"]
+    a = a if isinstance(a, dict) else {}
+    out = {
+        "enabled": a.get("enabled") is True,
+        "ntfy_url": a.get("ntfy_url") if isinstance(a.get("ntfy_url"), str) and NTFY_URL_RE.match(a["ntfy_url"]) else d["ntfy_url"],
+        "ntfy_topic": a.get("ntfy_topic") if isinstance(a.get("ntfy_topic"), str) and TOPIC_RE.match(a["ntfy_topic"]) else "",
+        "ntfy_token": a.get("ntfy_token") if isinstance(a.get("ntfy_token"), str) and TOKEN_RE.match(a["ntfy_token"]) else "",
+        "temp_c": a["temp_c"] if isinstance(a.get("temp_c"), int) and 50 <= a["temp_c"] <= 95 else d["temp_c"],
+        "net_minutes": a["net_minutes"] if isinstance(a.get("net_minutes"), int) and 1 <= a["net_minutes"] <= 120 else d["net_minutes"],
+        "triggers": {t: (a.get("triggers") or {}).get(t, True) is not False for t in TRIGGERS},
+    }
+    out["ntfy_url"] = out["ntfy_url"].rstrip("/")
+    if not out["ntfy_topic"]:
+        out["enabled"] = False
+    return out
 
 
 def lan_network(text):
@@ -121,7 +164,7 @@ def ensure(settings_path, defaults_path):
         tmp = settings_path + ".tmp"
         with open(tmp, "w") as f:
             json.dump(saved, f, indent=1)
-        os.chmod(tmp, 0o664)
+        os.chmod(tmp, 0o660)  # may hold the ntfy access token
         os.replace(tmp, settings_path)
     return notes
 

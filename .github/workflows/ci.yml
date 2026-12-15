@@ -54,3 +54,9 @@ jobs:
 
       - name: Station settings tests
         run: php tests/settings.test.php
+      - name: Net schedule parity (JS / PHP / Python)
+        run: php tests/netsched.parity.test.php
+      - name: Auto-monitor tests
+        run: php tests/netauto.test.php
+      - name: Alert tests
+        run: python3 tests/alerts.test.py

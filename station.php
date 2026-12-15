@@ -59,6 +59,33 @@ echo <<<HTML
   <div class="muted" id="lanDetected"></div>
   <div id="lanApplied"></div>
 </section>
+
+<section class="card st" id="alertsCard">
+  <h3>Alerts</h3>
+  <p class="muted">Push notifications to your phone through <a href="https://ntfy.sh" target="_blank" rel="noopener">ntfy</a>
+  (free, no account needed). Install the ntfy app, subscribe to a topic name that's hard to guess, and enter the same name here.
+  Anyone who knows the topic can read the alerts, so don't use your call sign. A self-hosted ntfy server works too.</p>
+  <label class="row"><input type="checkbox" id="alEnabled"> <b>Send alerts</b></label>
+  <div class="row"><label>Server <input type="text" id="alUrl" size="26" spellcheck="false" placeholder="https://ntfy.sh"></label>
+    <label>Topic <input type="text" id="alTopic" size="24" spellcheck="false" placeholder="e.g. pi-node-7f3k9q2x"></label>
+    <button type="button" id="alGen" title="Make up a random topic name">Random</button></div>
+  <div class="row"><label>Access token <input type="password" id="alToken" size="26" autocomplete="off"
+    placeholder="only for a protected topic"></label> <span class="muted" id="alTokenNote"></span></div>
+  <h4>Tell me when</h4>
+  <div class="altrig">
+    <label><input type="checkbox" data-trig="registration"> the node is unregistered or Asterisk stops answering</label>
+    <label><input type="checkbox" data-trig="network"> the internet or AllStarLink can't be reached (for 10 min)</label>
+    <label><input type="checkbox" data-trig="temperature"> the CPU is at or above <input type="number" id="alTemp" min="50" max="95" style="width:4.5em"> °C</label>
+    <label><input type="checkbox" data-trig="power"> undervoltage, or the radio interface is unplugged</label>
+    <label><input type="checkbox" data-trig="services"> a service on the Status page isn't running</label>
+    <label><input type="checkbox" data-trig="astdb"> the node database is more than 2 days old</label>
+    <label><input type="checkbox" data-trig="nets"> a net I follow starts in <input type="number" id="alNetMin" min="1" max="120" style="width:4.5em"> minutes
+      <span class="muted" id="alFollowed"></span></label>
+  </div>
+  <p class="muted">A problem must last a minute or two before it alerts. You get one message when it starts and one when it clears,
+  a reminder every 6 hours while it lasts, and never more than 10 an hour.</p>
+  <div class="row"><button type="button" id="alTest">Send a test alert</button> <span id="alStatus"></span></div>
+</section>
 </main>
 <script src="$urlbase/js/station.js" defer></script>
 HTML;

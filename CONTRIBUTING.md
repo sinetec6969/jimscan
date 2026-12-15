@@ -28,13 +28,14 @@ JimScan is AllScan plus additions, and it stays easy to merge AllScan updates in
 
   | Kind | Files |
   |---|---|
-  | Shared helpers | `include/jimscan.php`, `include/LogModel.php`, `include/Lookup.php`, `include/SysCmds.php`, `include/JimSettings.php` |
+  | Shared helpers | `include/jimscan.php`, `include/LogModel.php`, `include/Lookup.php`, `include/SysCmds.php`, `include/JimSettings.php`, `include/NetSched.php`, `include/NetAuto.php` |
   | Pages | `nets.php`, `status.php`, `logbook.php`, `commands.php`, `station.php`, each with its `js/*.js` |
   | JSON APIs | `api/*.php` (use `jsonOut()` / `jsonErr()`; POSTs require the `X-JimScan: 1` header) |
   | Styling | `css/jimscan.css`, layered over AllScan's `css/main.css` |
   | Collector | `tools/jimscan-collect.py` (runs as root, hardened in `jimscan-collect.service`, read-only except its own paths) |
   | Station settings | `tools/jimscan_settings.py` (used by `deploy.sh` and the collector; validates `/etc/jimscan/settings.json` again, since the web server writes it). `include/JimSettings.php` must agree with it, and `tests/settings.test.php` checks that it does. |
-  | Data | `data/nets.json` (net schedule; times in the net's *published* zone) |
+  | Alerts | `tools/jimscan_alerts.py` (run by the collector; the decisions are in `evaluate()`, which has no side effects) |
+  | Data | `data/nets.json` (net schedule; times in the net's *published* zone). The schedule math exists three times: `js/netsched.js` (pages), `include/NetSched.php` (auto-monitor), `tools/jimscan_nets.py` (reminders). Change all three together; `tests/netsched.parity.test.php` checks they agree. |
 
 - **No build step and no frameworks.** PHP 8, plain JavaScript and CSS, Python 3 standard library only. It has to stay light on a Pi. Don't rely on PHP extensions beyond sqlite3 and curl: `mbstring`, for example, isn't installed on every node.
 - **Permissions:** reuse AllScan's checks (`readOk()`, `modifyOk()`, `writeOk()`, `adminUser()`) and JimScan's stricter ones (`logbookOk()`, `jimCmdOk()`).
@@ -48,6 +49,9 @@ node tests/netsched.test.js
 php tests/logbook.test.php           # add --online to include a live HamDB lookup
 php tests/syscmds.test.php
 php tests/settings.test.php
+php tests/netsched.parity.test.php
+php tests/netauto.test.php
+python3 tests/alerts.test.py
 ```
 
 GitHub Actions runs all of these on every push and pull request (`.github/workflows/ci.yml`).

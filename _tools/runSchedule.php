@@ -32,6 +32,12 @@ if(!$dryRun)
 if(!schedEnabled())
 	exit(0);
 
+// JimScan: keep auto-monitored nets at the right local time (daylight saving moves UTC-published nets)
+require_once('../include/NetAuto.php');
+if(!$dryRun && jimAutoSync($now, $jimChanges))
+	foreach($jimChanges as $c)
+		schedActivity("Auto-monitor updated: $c");
+
 $due = [];
 foreach(schedLoad() as $e) {
 	if(schedDue($e, $now))
@@ -60,7 +66,8 @@ if($fp === false)
 if($ami->login($fp, $amicfg->user, $amicfg->pass) === false)
 	fail($stamp, 'Could not login to Asterisk Manager');
 foreach($due as $e) {
-	$res = schedDescribe($e) . ': ' . schedExecute($ami, $fp, $amicfg->node, $e);
+	$res = schedDescribe($e) . ': ' . (empty($e['jimnet']) ? schedExecute($ami, $fp, $amicfg->node, $e)
+		: jimAutoExecute($ami, $fp, $amicfg->node, $e)); // JimScan: auto-monitor never interrupts the user's links
 	echo "$stamp $res\n";
 	schedActivity($res);
 }
