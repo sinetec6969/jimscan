@@ -128,6 +128,7 @@ Do **not** use AllScan's web updater on a JimScan install. It has been removed f
 | Station settings (incl. alerts, followed nets) | `/etc/jimscan/settings.json` (mode 660: it may hold the ntfy token) |
 | Schedule (AllScan's, with auto-monitor entries) | `/etc/jimscan/schedule.json`; links auto-monitor started: `/etc/jimscan/netauto.json` |
 | Alert state | `/run/jimscan/alerts.json` (cleared at reboot) |
+| History (30 days of samples, net activity) | `/etc/jimscan/history/history.db` (written only by the collector) |
 | QRZ login and QRZ Logbook API key | `/etc/jimscan/secrets.ini` |
 | Command templates / command log | `/etc/jimscan/commands.ini`, `/etc/jimscan/commands.log` |
 | Stats and lookup cache | `/etc/jimscan/cache/` |

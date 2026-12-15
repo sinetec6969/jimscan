@@ -104,6 +104,11 @@ function jimColorKey($page) {
 			. $pill('good', 'keyed now', 'someone is talking on the net node')
 			. $pill('', 'idle', 'node up, nobody talking')
 			. $pill('warn', 'stats N min old', 'the node has not reported recently')
+			. '</ul></div><div><h4>Recent (history)</h4><ul>'
+			. $pill('good', '✓ active', 'the hub keyed or its counters moved during the net')
+			. $pill('warn', '– quiet', 'seen at least twice during the net and nothing moved')
+			. $pill('', '? unknown', 'not enough looks (JimScan wasn\'t running, or no fresh stats)')
+			. '<li><span>On a busy hub, active means the hub was in use, not always the net itself.</span></li>'
 			. '</ul></div>';
 	}
 	return $out . '</div></details>' . NL;

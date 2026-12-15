@@ -34,6 +34,7 @@ JimScan is AllScan plus additions, and it stays easy to merge AllScan updates in
   | Styling | `css/jimscan.css`, layered over AllScan's `css/main.css` |
   | Collector | `tools/jimscan-collect.py` (runs as root, hardened in `jimscan-collect.service`, read-only except its own paths) |
   | Station settings | `tools/jimscan_settings.py` (used by `deploy.sh` and the collector; validates `/etc/jimscan/settings.json` again, since the web server writes it). `include/JimSettings.php` must agree with it, and `tests/settings.test.php` checks that it does. |
+  | History | `tools/jimscan_history.py` (collector writes; verdicts are decided here and stored), `api/history.php` (read-only), `js/charts.js` (plain SVG charts) |
   | Alerts | `tools/jimscan_alerts.py` (run by the collector; the decisions are in `evaluate()`, which has no side effects) |
   | Data | `data/nets.json` (net schedule; times in the net's *published* zone). The schedule math exists three times: `js/netsched.js` (pages), `include/NetSched.php` (auto-monitor), `tools/jimscan_nets.py` (reminders). Change all three together; `tests/netsched.parity.test.php` checks they agree. |
 
@@ -52,6 +53,7 @@ php tests/settings.test.php
 php tests/netsched.parity.test.php
 php tests/netauto.test.php
 python3 tests/alerts.test.py
+python3 tests/history.test.py
 ```
 
 GitHub Actions runs all of these on every push and pull request (`.github/workflows/ci.yml`).

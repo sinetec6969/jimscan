@@ -11,8 +11,8 @@ RuntimeDirectoryPreserve=yes
 # Hardening: read-only view of the system except the paths below
 ProtectSystem=strict
 ProtectHome=yes
-# ...plus the shared stats cache it keeps warm (the "-" skips it if missing)
-ReadWritePaths=/run/jimscan -/etc/jimscan/cache/asl
+# ...plus the shared stats cache it keeps warm and its history database (the "-" skips a path if missing)
+ReadWritePaths=/run/jimscan -/etc/jimscan/cache/asl -/etc/jimscan/history
 PrivateTmp=yes
 NoNewPrivileges=yes
 Nice=10

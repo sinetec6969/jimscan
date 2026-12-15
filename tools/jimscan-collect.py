@@ -13,6 +13,9 @@ and none while a JimScan page is itself fetching stats (ASL allows about 30 requ
   jimscan-collect.py            write the status file
   jimscan-collect.py --print    print JSON to stdout instead (for testing; some checks need root; sends no alerts)
 
+It also keeps a 30-day history (tools/jimscan_history.py, /etc/jimscan/history/history.db), including how
+active each net's hub was during the net.
+
 If alerts are turned on (Station page), it also sends push notifications through ntfy (tools/jimscan_alerts.py).
 """
 import glob, json, os, re, shutil, socket, subprocess, sys, time, urllib.error, urllib.request
@@ -20,6 +23,8 @@ import glob, json, os, re, shutil, socket, subprocess, sys, time, urllib.error, 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import jimscan_settings  # noqa: E402  (installed next to this script)
 import jimscan_alerts  # noqa: E402
+import jimscan_history  # noqa: E402
+import jimscan_nets  # noqa: E402
 
 OUT = "/run/jimscan/status.json"
 NET_INTERVAL = 300
@@ -31,6 +36,7 @@ DEFAULTS = WEB_DIR + "/data/settings-default.json"
 ASL_CACHE = "/etc/jimscan/cache/asl"
 WARM_PER_RUN = 3
 WARM_MAX_AGE = 600
+NET_MAX_AGE = 240  # hubs of nets on the air now are refreshed sooner, for the net activity history
 
 
 def run(cmd, timeout=5):
@@ -213,7 +219,7 @@ def warm_nodes():
     return out
 
 
-def warm_cache():
+def warm_cache(priority=()):
     if not os.path.isdir(ASL_CACHE):
         return {"error": f"{ASL_CACHE} missing"}
     now = time.time()
@@ -232,8 +238,11 @@ def warm_cache():
     if any(c.get("by") != "warm" and now - c.get("fetched", 0) < 20 for c in cache.values()):
         res["skipped"] = "page active"
         return res
-    stale = sorted((n for n in nodes if n not in cache or now - cache[n].get("fetched", 0) > WARM_MAX_AGE),
-                   key=lambda n: cache.get(n, {}).get("fetched", 0))[:WARM_PER_RUN]
+    age = lambda n: now - cache.get(n, {}).get("fetched", 0)  # noqa: E731
+    first = [n for n in priority if age(n) > NET_MAX_AGE]
+    stale = first + sorted((n for n in nodes if n not in first and age(n) > WARM_MAX_AGE),
+                           key=lambda n: cache.get(n, {}).get("fetched", 0))
+    stale = stale[:WARM_PER_RUN]
     for i, n in enumerate(stale):
         if i:
             time.sleep(1)
@@ -283,8 +292,13 @@ def main():
         "asterisk": asterisk(node),
     }
     status["network"] = network(node, prev.get("network"))
+    nets = jimscan_nets.load(WEB_DIR + "/data/nets.json")
     if not to_stdout:
-        status["stats_cache"] = warm_cache()
+        status["stats_cache"] = warm_cache(jimscan_history.on_air_nodes(nets))
+        try:
+            status["history"] = jimscan_history.record(status, nets, ASL_CACHE)
+        except Exception as e:  # history must never stop the status file
+            status["history"] = {"error": f"history failed: {e}"[:200]}
         try:
             status["alerts"] = jimscan_alerts.run(status, cfg, WEB_DIR)
         except Exception as e:  # alerts must never stop the status file

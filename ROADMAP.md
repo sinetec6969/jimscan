@@ -65,19 +65,21 @@ Where JimScan is headed, roughly in order. Each milestone ends with a **Done whe
 
 **Done when:** a contact made through a hub is logged under the right call and uploads to QRZ Logbook in one click.
 
-## v0.6: History and graphs
+## v0.6: History and graphs ✅ (built; filling up from the first deploy)
 
 *Goal: see trends, not just "now".*
 
-- The collector keeps a small history in `/etc/jimscan/history.db` (SQLite, added to the unit's `ReadWritePaths`) every 5 minutes:
+**Status:** built and tested with simulated data and the live stats cache. History starts at the first deploy of v0.6, so the charts fill in over the following week. The database is in its own folder, `/etc/jimscan/history/`, because the collector's sandbox may write only there, not to the rest of `/etc/jimscan` (logbook, secrets).
+
+- ✅ The collector keeps a small history in `/etc/jimscan/history/history.db` (SQLite; that folder is added to the unit's `ReadWritePaths`) every 5 minutes:
   - CPU temperature, throttling
   - registration
   - link count and keyed time
 
   It keeps 30 days.
-- **Sparklines on the Status cards**, drawn as plain SVG with no chart library.
-- **Net activity**: during each net's time slot, record the hub's link count and keyed time. This shows which nets are busiest and whether a net was actually held, which also flags schedules that may be out of date.
-- **Uptime report**: how much of the last 7 and 30 days the node was registered and reachable.
+- ✅ **Sparklines on the Status cards**, drawn as plain SVG with no chart library, plus full 7- and 30-day charts and a per-day table.
+- ✅ **Net activity**: during each net's time slot, record the hub's link count and keyed time. This shows which nets are busiest and whether a net was actually held, which also flags schedules that may be out of date. Hubs of nets on the air are refreshed first in the shared stats cache (about every 4 minutes), within the same request budget as before. On a busy hub, "active" means the hub was in use, not always the net itself.
+- ✅ **Uptime report**: how much of the last 7 and 30 days the node was registered and reachable.
 
 **Done when:** the Status page shows a week of temperature and registration at a glance, and the Nets page marks nets that didn't run.
 

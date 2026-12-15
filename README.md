@@ -3,7 +3,7 @@
 **An AllStarLink node dashboard for the Raspberry Pi: scanning, net times, station status, a logbook and node commands in one phone-friendly page.**
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
-![Version](https://img.shields.io/badge/version-0.5-informational)
+![Version](https://img.shields.io/badge/version-0.6-informational)
 [![CI](https://github.com/sinetec6969/jimscan/actions/workflows/ci.yml/badge.svg)](https://github.com/sinetec6969/jimscan/actions/workflows/ci.yml)
 ![Built on AllScan](https://img.shields.io/badge/built%20on-AllScan-green)
 
@@ -37,6 +37,8 @@ JimScan started on one station (KR4BPW, a Pi 5 with a SHARI on ASL3). We're shar
 
 Below them, a health check of your favorites list (active, quiet, registered or retired).
 
+**History.** The Pi keeps 30 days of history: CPU temperature, registration, internet reachability and links, shown as charts on the Status page (7 or 30 days, with a per-day table), sparklines on the cards, and uptime figures for the last week and month. While each net is on the air, JimScan watches its hub, so the Nets page shows which recent nets were active and flags a net that was quiet the last two times (its schedule may have changed).
+
 **Logbook.** Log contacts with callsign lookup from HamDB (free) or QRZ (with your login). It warns about duplicates, and imports and exports ADIF and CSV. The **✎ Log** link on a connected node asks who you actually worked, because on a hub that's rarely the node's owner (who's offered as a one-click hint). **✎ Log check-in** on a net that's on now fills in the net for you. **Upload to QRZ Logbook** in one click, with each contact's upload status shown and failures easy to retry. **Export for LoTW** gives your direct RF contacts, ready to sign with TQSL. **Stats** shows contacts by band, mode, state, grid and year, and which nets you've checked into.
 
 **Commands** ([screenshot](docs/screenshots/jimscan-commands.png)). Allmon3-style command templates. Your existing `/etc/allmon3/web.ini` templates show up as they are, `@` is your node and `%` is a connected node. Commands that only show information run straight away; anything that changes the node asks first. Every command is logged.
@@ -49,7 +51,7 @@ Below them, a health check of your favorites list (active, quiet, registered or 
 
 ## Project status
 
-**Early: v0.5.** It runs every day on one station, and its main features have automated tests. It hasn't been tried on other hardware yet: a Pi 4, other radio interfaces, or HamVOIP. Expect rough edges, and please tell us about them.
+**Early: v0.6.** It runs every day on one station, and its main features have automated tests. It hasn't been tried on other hardware yet: a Pi 4, other radio interfaces, or HamVOIP. Expect rough edges, and please tell us about them.
 
 ## Quick start
 
@@ -70,7 +72,7 @@ Details for each milestone are in **[ROADMAP.md](ROADMAP.md)**.
 | **v0.3: Easy setup** ✅ | The Station page instead of editing files, a one-line installer and an uninstaller, and automatic tests on GitHub |
 | **v0.4: Alerts and net auto-tune** ✅ | Phone notifications (node down, Pi too hot, "your net starts in 10 minutes"), and one click to monitor a net automatically when it starts |
 | **v0.5: Logbook upgrades** ✅ | Logging the actual station's call on hubs, upload to QRZ Logbook, LoTW export, and contact stats |
-| **v0.6: History and graphs** | Trends for temperature, links and registration, and which nets were busiest |
+| **v0.6: History and graphs** ✅ | Trends for temperature, links and registration, and which nets were busiest |
 | **Ongoing: giving back** | Offering general fixes to AllScan as small pull requests |
 
 ## Get involved

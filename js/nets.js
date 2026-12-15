@@ -17,6 +17,24 @@
 	const STATUS = {organizer: ['good', 'organizer'], directory: ['warn', 'directory'], unverified: ['bad', 'unverified']};
 	let nets = [], meta = {}, stats = {};
 	// Follow (reminders through alerts) and auto-monitor (AllScan scheduler) state from api/netprefs.php
+	// Net activity history from api/history.php (the collector watches each hub while its net is on the air)
+	let hist = {};
+	const V = {active: ['good', '✓', 'hub active'], quiet: ['warn', '–', 'hub quiet'], unknown: ['', '?', 'not enough data']};
+	const obsAt = (n, start) => (hist[n.id]?.recent || []).find(r => r.start * 1000 === start);
+	function histLine(n) {
+		const rec = hist[n.id]?.recent || [];
+		if(!rec.length)
+			return '';
+		const known = rec.filter(r => r.verdict !== 'unknown');
+		const warn = known.length >= 2 && known[0].verdict === 'quiet' && known[1].verdict === 'quiet'
+			? '<span class="pill warn">quiet the last 2 times: the schedule may be out of date</span>' : '';
+		const marks = rec.slice(0, 6).reverse().map(r => {
+			const [cls, sym, word] = V[r.verdict] || V.unknown;
+			return `<span class="pill ${cls} histmark" title="${esc(fmt(r.start * 1000, {weekday: 'short', month: 'short', day: 'numeric'}))}: ${word}`
+				+ `${r.links != null ? `, up to ${r.links} links` : ''}">${sym}</span>`;
+		}).join('');
+		return `<div class="row muted" style="margin-top:6px;font-size:12px">Recent: ${marks} ${warn}</div>`;
+	}
 	let prefs = {followed: [], auto: {}, scheduler: false, runner: false, can_follow: false, can_auto: false, alerts: false};
 	const followed = n => prefs.followed.includes(n.id);
 	const auto = n => prefs.auto[n.id];
@@ -71,6 +89,7 @@
 <div class="row"><strong>${when}</strong><span class="muted">published ${esc(S.publishedLabel(n, o.start))}</span></div>
 <div class="row" style="margin-top:6px">Node ${nodeButtons(n)}</div>
 ${statLine(n.nodes[0])}
+${histLine(n)}
 ${prefButtons(n)}
 ${mode === 'now' && canLog ? `<div class="row" style="margin-top:6px"><a class="btn" href="logbook.php?${new URLSearchParams({net: n.id,
 	netname: n.name, node: n.nodes[0], via: 'AllStar'})}">✎ Log check-in</a></div>` : ''}
@@ -102,9 +121,11 @@ ${mode === 'now' && canLog ? `<div class="row" style="margin-top:6px"><a class="
 		for(const d of S.WD) {
 			for(const [i, o] of (byDay[d] || []).entries()) {
 				const past = o.end < now ? ' class="dim"' : '';
+				const ob = o.end < now ? obsAt(o.net, o.start) : null;
+				const mark = ob ? ` <span class="pill ${(V[ob.verdict] || V.unknown)[0]}" title="${(V[ob.verdict] || V.unknown)[2]}">${ob.verdict}</span>` : '';
 				t += `<tr${past}><td>${i === 0 ? `<strong${d === today ? ' style="color:var(--accent)"' : ''}>${d}</strong>` : ''}</td>`
 					+ `<td>${hm(o.start)}</td><td>${followed(o.net) ? '<span title="following">★</span> ' : ''}`
-					+ `${autoOn(o.net) ? '<span title="auto-monitor">⟳</span> ' : ''}${esc(o.net.name)} <span class="pill ${(STATUS[o.net.status] || [''])[0]}">${o.net.status}</span></td>`
+					+ `${autoOn(o.net) ? '<span title="auto-monitor">⟳</span> ' : ''}${esc(o.net.name)} <span class="pill ${(STATUS[o.net.status] || [''])[0]}">${o.net.status}</span>${mark}</td>`
 					+ `<td>${o.net.nodes.map(esc).join(' / ')}</td><td class="muted">${esc(S.publishedLabel(o.net, o.start))}</td></tr>`;
 			}
 		}
@@ -136,6 +157,13 @@ ${mode === 'now' && canLog ? `<div class="row" style="margin-top:6px"><a class="
 			perm: 'false', autodisc: 'false', automondisc: 'false'});
 		const r = await fetch(jim.base() + '/astapi/connect.php', {method: 'POST', body, credentials: 'same-origin'});
 		jim.toast((await r.text()).trim().slice(0, 200) || `HTTP ${r.status}`, 4000);
+	}
+
+	async function loadHist() {
+		try {
+			const r = await jim.api('/api/history.php?a=nets');
+			hist = r.nets || {};
+		} catch(e) { /* history is optional */ }
 	}
 
 	async function loadPrefs() {
@@ -191,12 +219,13 @@ ${mode === 'now' && canLog ? `<div class="row" style="margin-top:6px"><a class="
 	});
 	document.getElementById('onlyFollowed').checked = !!localStorage.getItem('jimNetsMine');
 
-	Promise.all([fetch(jim.base() + '/data/nets.json', {cache: 'no-cache'}).then(r => r.json()), loadPrefs()]).then(([d]) => {
+	Promise.all([fetch(jim.base() + '/data/nets.json', {cache: 'no-cache'}).then(r => r.json()), loadPrefs(), loadHist()]).then(([d]) => {
 		meta = d;
 		nets = d.nets;
 		refreshStats(render());
 		setInterval(render, 30000);
 		setInterval(() => refreshStats(render()), 120000);
+		setInterval(() => loadHist().then(render), 600000);
 	}).catch(e => {
 		document.getElementById('onNow').innerHTML = `<p class="error">Could not load nets.json: ${esc(e.message)}</p>`;
 	});

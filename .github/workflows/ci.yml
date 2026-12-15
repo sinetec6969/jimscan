@@ -60,3 +60,5 @@ jobs:
         run: php tests/netauto.test.php
       - name: Alert tests
         run: python3 tests/alerts.test.py
+      - name: History tests
+        run: python3 tests/history.test.py
