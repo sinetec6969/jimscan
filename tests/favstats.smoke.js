@@ -45,6 +45,8 @@ setTimeout(() => {
 	for(const r of rows.slice(0, 4))
 		console.log(`  ${r.cells[1].innerHTML}: keyed=${r.cells[5].innerHTML} rx%=${r.cells[6].innerHTML} lcnt=${r.cells[7].innerHTML} #bg=${r.cells[0].style.backgroundColor || '-'}`);
 	const ok = requests.length === 1 && requests[0] === 'api/favstats.php' && filled.length > 0 && ctx.nextTimer === 250;
+	if(!filled.length)
+		console.log('  (no favorite has stats cached in the last 30 min: open the Scan page or let the collector run, then retry)');
 	console.log(ok ? 'PASS' : 'FAIL');
 	process.exit(ok ? 0 : 1);
 }, 1500);

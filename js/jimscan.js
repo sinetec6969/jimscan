@@ -44,29 +44,37 @@ window.jim = {
 	esc: s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),
 };
 
-// Scan page: add a "Log" link to each connected node in the Connection Status table.
+// Scan page: add "Log" and "Cmd" links to each connected node in the Connection Status table.
 // main.js rebuilds the table about twice a second, so links are re-added after each rebuild.
 document.addEventListener('DOMContentLoaded', () => {
 	const logLink = document.querySelector('header a[href$="/logbook.php"]');
+	const cmdLink = document.querySelector('header a[href$="/commands.php"]');
 	const tables = document.querySelectorAll('table.grid[id^="table_"]');
-	if(!logLink || !tables.length)
+	if((!logLink && !cmdLink) || !tables.length)
 		return;
+	const link = (href, text, title) => {
+		const a = document.createElement('a');
+		a.className = 'loglink';
+		a.href = href;
+		a.textContent = text;
+		a.title = title;
+		return a;
+	};
 	const decorate = tbody => {
 		for(const tr of tbody.rows) {
 			const c0 = tr.cells[0], info = tr.cells[1];
 			if(!c0 || !info || !c0.classList.contains('nodeNum') || info.querySelector('a.loglink'))
 				continue;
 			const node = c0.textContent.trim();
-			const call = (info.textContent.trim().split(/\s+/)[0] || '').toUpperCase();
-			const q = new URLSearchParams({node, via: 'AllStar'});
-			if(/^[A-Z0-9/]{3,15}$/.test(call) && /\d/.test(call) && /[A-Z]/.test(call))
-				q.set('call', call);
-			const a = document.createElement('a');
-			a.className = 'loglink';
-			a.href = `${logLink.getAttribute('href')}?${q}`;
-			a.textContent = '✎ Log';
-			a.title = `Log a contact with ${call || 'node ' + node}`;
-			info.append(' ', a);
+			if(logLink) {
+				const call = (info.textContent.trim().split(/\s+/)[0] || '').toUpperCase();
+				const q = new URLSearchParams({node, via: 'AllStar'});
+				if(/^[A-Z0-9/]{3,15}$/.test(call) && /\d/.test(call) && /[A-Z]/.test(call))
+					q.set('call', call);
+				info.append(' ', link(`${logLink.getAttribute('href')}?${q}`, '✎ Log', `Log a contact with ${call || 'node ' + node}`));
+			}
+			if(cmdLink && /^\d+$/.test(node))
+				info.append(' ', link(`${cmdLink.getAttribute('href')}?target=${node}`, '⌘ Cmd', `Run a command with node ${node} as the target (%)`));
 		}
 	};
 	for(const t of tables) {

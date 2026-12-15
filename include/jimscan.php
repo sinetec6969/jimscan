@@ -34,6 +34,8 @@ function jimNavLinks() {
 	$pages = ['Scan' => "$urlbase/", 'Nets' => "$urlbase/nets.php", 'Status' => "$urlbase/status.php"];
 	if(logbookOk())
 		$pages['Logbook'] = "$urlbase/logbook.php";
+	if(jimCmdOk())
+		$pages['Commands'] = "$urlbase/commands.php";
 	$cur = getScriptName();
 	$lnk = [];
 	foreach($pages as $title => $url) {
@@ -323,3 +325,5 @@ function jimLogInit() {
 		jsonErr('Logbook DB error: ' . $e->getMessage(), 500);
 	}
 }
+
+require_once(__DIR__ . '/SysCmds.php'); // Commands page helpers (jimCmdOk etc.)

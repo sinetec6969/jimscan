@@ -89,6 +89,14 @@ On the Nets page, **Monitor** (listen only) and **Connect** (transceive) both as
 
 **Backups:** download an ADIF export now and then, and/or `sudo cp /etc/jimscan/jimscan.db ~/jimscan-$(date +%F).db`.
 
+## Commands page
+
+`/jimscan/commands.php` runs Asterisk CLI commands on your node, like Allmon3's command dialog. It needs a logged-in user with **Full** permission (AllScan's level for Restart Asterisk), and never works for anonymous visitors, whatever Public Permission is set to.
+
+- **Templates** use Allmon3's format: `command text = Label` under `[syscmds]`, with `@` = your node and `%` = the target node. A `[syscmds-NODE]` section shows only for that node. JimScan reads `/etc/allmon3/web.ini` directly, so your Allmon3 templates appear as they are. Once an Admin saves them with **Edit templates**, JimScan uses its own copy in `/etc/jimscan/commands.ini`, and keeps the previous one as `commands.ini.bak`.
+- **Target node:** the list offers the nodes connected right now. The **⌘ Cmd** link on each connected node on the Scan page opens Commands with that node filled in.
+- **Safety:** commands that only show information (`rpt stats`, `… show …`, `database show`) run straight away. Anything else asks for confirmation first. Shell escapes (`!`), line breaks and unfilled `@` / `%` are refused. Each command is logged with the user and address in `/etc/jimscan/commands.log`, and the page shows the last 30.
+
 ## Status page
 
 Cards turn yellow (needs a look) or red (problem):
@@ -127,5 +135,6 @@ AllScan is unaffected.
 
 - `node tests/netsched.test.js`: UTC, Pacific and Alaska nets across DST, weekday crossing, start dates, "on now" at a mocked time, `nets.json` validation.
 - `php tests/logbook.test.php [--online]`: validation, CRUD, search escaping, duplicate detection, ADIF/CSV round trips, imports, lookup (live HamDB with `--online`).
+- `php tests/syscmds.test.php`: Commands page template parsing (including your Allmon3 file), refused commands and the read-only list.
 - `node tests/favstats.smoke.js http://127.0.0.1/jimscan [cookie-jar] [favorites.ini]`: runs the real Scan page script and checks that the favorites table fills from the cache in one request.
 - `node tests/pages.smoke.js http://127.0.0.1/jimscan`: runs the real Nets and Status page scripts against a running JimScan and checks that they render (anonymous access, so Public Permission must be at least Read-Only).

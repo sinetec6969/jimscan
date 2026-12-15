@@ -167,3 +167,16 @@ details.colorkey li .pill { flex:0 0 auto; }
 details.colorkey p { margin:8px 0 4px; }
 .swatch { flex:0 0 auto; display:inline-block; width:22px; height:14px; border-radius:4px; border:1px solid var(--border); transform:translateY(2px); }
 .swatch.dimmed { background:var(--text); opacity:.35; }
+
+/* Commands page */
+.cmdgrid { display:grid; grid-template-columns:max-content minmax(0, 1fr); gap:8px 12px; align-items:center; text-align:left; }
+.cmdgrid select, .cmdgrid #cmdText { width:100%; box-sizing:border-box; margin:0; }
+#cmdText { font-family:ui-monospace, SFMono-Regular, Menlo, monospace; }
+.cmdres { text-align:left; }
+.cmdres pre { margin:8px 0 0; padding:8px; background:var(--surface2); border-radius:8px; overflow:auto; max-height:60vh;
+font-size:12px; white-space:pre-wrap; word-break:break-word; }
+@media (max-width:600px) { .cmdgrid { grid-template-columns:1fr; } }
+#cmdPage #cmdForm { display:block; max-width:860px; }
+#cmdPage #cmdTarget { width:8em; }
+#cmdPage #cmdOut, #cmdPage #cmdLogBox, #cmdPage #cmdSrc { text-align:left; max-width:1100px; }
+#cmdPage #cmdLogBox summary { cursor:pointer; }
