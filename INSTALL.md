@@ -75,7 +75,7 @@ An Apache message like `AH00558: Could not reliably determine the server's fully
 1. Open `http://<your-pi>/jimscan/` and create the admin account. It is separate from AllScan's.
 2. On the **Station** page, add your radio interface's USB chips, and check the time zone and home network. Then **Save**.
 3. Add favorites from the Scan page, or copy `favorites*.ini` files into `/var/www/html/jimscan/`. The format is AllScan's: see [ALLSCAN-README.md](ALLSCAN-README.md).
-4. Optional: in **Logbook → Settings** (Admin), enter a QRZ login for QRZ lookups (HamDB is used otherwise). The password is stored only on the Pi, in `/etc/jimscan/secrets.ini`, and is never sent to the browser.
+4. Optional: in **Logbook → Settings** (Admin), enter a QRZ login for QRZ lookups (HamDB is used otherwise). To upload to **QRZ Logbook**, also enter its API key (QRZ.com: My Logbook → Settings → API) and click **Test the key**. QRZ Logbook needs a band on each contact, and AllStar contacts don't have one, so set a **Default band** (for example your node radio's band) to fill it in on new contacts. The password and key are stored only on the Pi, in `/etc/jimscan/secrets.ini`, and are never sent to the browser.
 5. Optional: on the **Commands** page, an Admin can edit the command templates. Until then, your Allmon3 templates (`/etc/allmon3/web.ini`) or the bundled defaults are used.
 6. Optional: turn on **Alerts** on the Station page, and ☆ **Follow** your nets on the Nets page to get reminders.
 7. Optional: to **auto-monitor** nets, an Admin turns on **Scheduled Connects** on the Cfgs page (AllScan's scheduler, which JimScan uses). Then click ⟳ **Auto-monitor** on a net. The entries show up in the Schedule list on the Scan page, where you can pause or delete them.
@@ -128,7 +128,7 @@ Do **not** use AllScan's web updater on a JimScan install. It has been removed f
 | Station settings (incl. alerts, followed nets) | `/etc/jimscan/settings.json` (mode 660: it may hold the ntfy token) |
 | Schedule (AllScan's, with auto-monitor entries) | `/etc/jimscan/schedule.json`; links auto-monitor started: `/etc/jimscan/netauto.json` |
 | Alert state | `/run/jimscan/alerts.json` (cleared at reboot) |
-| QRZ login | `/etc/jimscan/secrets.ini` |
+| QRZ login and QRZ Logbook API key | `/etc/jimscan/secrets.ini` |
 | Command templates / command log | `/etc/jimscan/commands.ini`, `/etc/jimscan/commands.log` |
 | Stats and lookup cache | `/etc/jimscan/cache/` |
 | Status snapshot | `/run/jimscan/status.json` |

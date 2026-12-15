@@ -198,3 +198,10 @@ font-size:12px; white-space:pre-wrap; word-break:break-word; }
 #stationPage .altrig input[type=number], #stationPage #alertsCard input[type=password] { width:auto; }
 #stationPage #alertsCard label.row { gap:6px; }
 #stationPage #alertsCard label { font-size:14px; }
+/* Logbook stats */
+.statgrid { display:grid; grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); gap:12px; align-items:start; }
+.statgrid h4 { margin:4px 0; }
+.statgrid table.list td { padding:3px 8px; }
+#logPage td.actions .pill { margin-right:4px; }
+#logPage .toolbar label.btn { font-size:inherit; }
+#logPage #qsoForm { display:block; max-width:900px; }

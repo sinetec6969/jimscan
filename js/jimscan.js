@@ -69,9 +69,10 @@ document.addEventListener('DOMContentLoaded', () => {
 			if(logLink) {
 				const call = (info.textContent.trim().split(/\s+/)[0] || '').toUpperCase();
 				const q = new URLSearchParams({node, via: 'AllStar'});
+				// The node owner is only a hint: on a hub the station you worked is usually someone else
 				if(/^[A-Z0-9/]{3,15}$/.test(call) && /\d/.test(call) && /[A-Z]/.test(call))
-					q.set('call', call);
-				info.append(' ', link(`${logLink.getAttribute('href')}?${q}`, '✎ Log', `Log a contact with ${call || 'node ' + node}`));
+					q.set('owner', call);
+				info.append(' ', link(`${logLink.getAttribute('href')}?${q}`, '✎ Log', `Log a contact made through node ${node}`));
 			}
 			if(cmdLink && /^\d+$/.test(node))
 				info.append(' ', link(`${cmdLink.getAttribute('href')}?target=${node}`, '⌘ Cmd', `Run a command with node ${node} as the target (%)`));

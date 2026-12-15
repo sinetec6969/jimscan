@@ -51,15 +51,17 @@ Where JimScan is headed, roughly in order. Each milestone ends with a **Done whe
 
 **Done when:** a followed net sends a reminder, gets monitored at its start and disconnected at its end, and does the same at the right local time after a daylight-saving change.
 
-## v0.5: Logbook upgrades
+## v0.5: Logbook upgrades ✅ (built; waiting on a real QRZ Logbook upload)
 
 *Goal: the logbook works as a real station log.*
 
-- **The right callsign on hubs.** The Log link pre-fills the *node owner's* call, which is wrong on a busy hub. The form will ask who you actually worked, and show the node owner as a hint.
-- **QRZ Logbook upload** with your QRZ Logbook API key, stored server-side like the QRZ login. Each contact shows whether it was uploaded, and failures can be retried.
-- **LoTW:** an export ready for TQSL signing. A stretch goal is signing and uploading with the TQSL command line on the Pi.
-- **Stats:** contacts by band, mode, state and grid. Nets checked into, per net, linked to the Nets page.
-- **Quick net check-in logging**: from an "On now" net card, log a check-in with the net's node and name filled in.
+**Status:** built and tested against a fake QRZ server. Not yet tried with a real QRZ Logbook key. QRZ Logbook needs a band on each contact, so AllStar contacts need one: a **Default band** setting fills it in on new contacts. The TQSL command-line stretch goal isn't done.
+
+- ✅ **The right callsign on hubs.** The Log link pre-fills the *node owner's* call, which is wrong on a busy hub. The form will ask who you actually worked, and show the node owner as a hint.
+- ✅ **QRZ Logbook upload** with your QRZ Logbook API key, stored server-side like the QRZ login. Each contact shows whether it was uploaded, and failures can be retried.
+- ✅ **LoTW:** an export ready for TQSL signing, with direct RF contacts only (ARRL awards don't count contacts made through repeaters or internet links such as AllStar and EchoLink, so those are left out). A stretch goal is signing and uploading with the TQSL command line on the Pi.
+- ✅ **Stats:** contacts by band, mode, state and grid. Nets checked into, per net, linked to the Nets page.
+- ✅ **Quick net check-in logging**: from an "On now" net card, log a check-in with the net's node and name filled in.
 
 **Done when:** a contact made through a hub is logged under the right call and uploads to QRZ Logbook in one click.
 

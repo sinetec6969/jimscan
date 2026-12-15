@@ -4,13 +4,15 @@
 
 class LogModel {
 	const FIELDS = ['call', 'qso_date', 'time_on', 'band', 'freq', 'mode', 'submode', 'rst_sent', 'rst_rcvd',
-		'name', 'qth', 'state', 'country', 'gridsquare', 'station_callsign', 'my_gridsquare', 'via', 'asl_node', 'comment'];
+		'name', 'qth', 'state', 'country', 'gridsquare', 'station_callsign', 'my_gridsquare', 'via', 'asl_node', 'comment', 'net_id'];
 	// ADIF field name => column. App-defined fields carry the AllStar-specific data.
 	const ADIF = ['CALL' => 'call', 'QSO_DATE' => 'qso_date', 'TIME_ON' => 'time_on', 'BAND' => 'band', 'FREQ' => 'freq',
 		'MODE' => 'mode', 'SUBMODE' => 'submode', 'RST_SENT' => 'rst_sent', 'RST_RCVD' => 'rst_rcvd', 'NAME' => 'name',
 		'QTH' => 'qth', 'STATE' => 'state', 'COUNTRY' => 'country', 'GRIDSQUARE' => 'gridsquare',
 		'STATION_CALLSIGN' => 'station_callsign', 'MY_GRIDSQUARE' => 'my_gridsquare', 'COMMENT' => 'comment',
-		'APP_JIMSCAN_VIA' => 'via', 'APP_JIMSCAN_ASL_NODE' => 'asl_node'];
+		'APP_JIMSCAN_VIA' => 'via', 'APP_JIMSCAN_ASL_NODE' => 'asl_node', 'APP_JIMSCAN_NET' => 'net_id'];
+	// Ways of working a station that LoTW accepts (direct RF). Internet-linked contacts are left out of LoTW exports.
+	const LOTW_VIA = ['RF', ''];
 	const VIA = ['AllStar', 'RF', 'EchoLink', 'DMR', 'D-STAR', 'YSF', 'Other'];
 	// Amateur bands, MHz
 	const BANDS = [['2190m', .1357, .1378], ['630m', .472, .479], ['160m', 1.8, 2.0], ['80m', 3.5, 4.0], ['60m', 5.06, 5.45],
@@ -33,6 +35,14 @@ class LogModel {
 		$this->db->exec('CREATE INDEX IF NOT EXISTS qso_date ON qso(qso_date, time_on)');
 		$this->db->exec('CREATE TABLE IF NOT EXISTS lookup_cache (call TEXT PRIMARY KEY, provider TEXT, data TEXT, fetched INTEGER)');
 		$this->db->exec('CREATE TABLE IF NOT EXISTS jim_cfg (k TEXT PRIMARY KEY, v TEXT)');
+		// v0.5 columns, added to older logbooks in place
+		$have = [];
+		$res = $this->db->query('PRAGMA table_info(qso)');
+		while($c = $res->fetchArray(SQLITE3_ASSOC))
+			$have[$c['name']] = true;
+		foreach(['net_id' => 'TEXT', 'qrz_status' => 'TEXT', 'qrz_logid' => 'TEXT', 'qrz_error' => 'TEXT', 'qrz_at' => 'INTEGER'] as $c => $t)
+			if(empty($have[$c]))
+				$this->db->exec("ALTER TABLE qso ADD COLUMN $c $t");
 	}
 
 	// ---- config ----
@@ -89,6 +99,8 @@ class LogModel {
 			$err[] = 'AllStar node must be a number';
 		if($r['via'] !== '' && !in_array($r['via'], self::VIA, true))
 			$r['via'] = 'Other';
+		if(!preg_match('/^[a-z0-9][a-z0-9-]{0,39}$/', $r['net_id']))
+			$r['net_id'] = '';
 		foreach($r as $k => $v)
 			if(is_string($v) && strlen($v) > 500)
 				$r[$k] = substr($v, 0, 500);
@@ -107,7 +119,9 @@ class LogModel {
 		$cols = self::FIELDS;
 		if($id) {
 			$set = implode(', ', array_map(fn($c) => "\"$c\" = :$c", $cols));
-			$st = $this->db->prepare("UPDATE qso SET $set, updated = :now WHERE qso_id = :id");
+			// An edited contact that is already on QRZ Logbook needs uploading again
+			$st = $this->db->prepare("UPDATE qso SET $set, updated = :now,
+				qrz_status = CASE WHEN qrz_status = 'ok' THEN 'changed' ELSE qrz_status END WHERE qso_id = :id");
 			$st->bindValue(':id', (int)$id, SQLITE3_INTEGER);
 		} else {
 			$st = $this->db->prepare('INSERT INTO qso ("' . implode('", "', $cols) . '", created, updated) VALUES (:'
@@ -182,6 +196,88 @@ class LogModel {
 		$st->bindValue(':m', (string)$r['mode']);
 		return (bool)$st->execute()->fetchArray();
 	}
+	// ---- QRZ Logbook state ----
+	function setQrz($id, $status, $logid=null, $error=null) {
+		$st = $this->db->prepare('UPDATE qso SET qrz_status = :s, qrz_logid = COALESCE(:l, qrz_logid), qrz_error = :e, qrz_at = :t WHERE qso_id = :id');
+		$st->bindValue(':s', $status);
+		$st->bindValue(':l', $logid);
+		$st->bindValue(':e', $error);
+		$st->bindValue(':t', time(), SQLITE3_INTEGER);
+		$st->bindValue(':id', (int)$id, SQLITE3_INTEGER);
+		$st->execute();
+	}
+	// Contacts to send to QRZ Logbook, oldest first: never sent or changed since, or with $failedBefore, the ones
+	// that failed before that time (a retry pass handles each failure once).
+	function qrzPending($limit=50, $failedBefore=null) {
+		$st = $this->db->prepare($failedBefore === null
+			? "SELECT * FROM qso WHERE IFNULL(qrz_status, '') IN ('', 'changed') ORDER BY qso_date, time_on, qso_id LIMIT :l"
+			: "SELECT * FROM qso WHERE qrz_status = 'fail' AND qrz_at < :b ORDER BY qso_date, time_on, qso_id LIMIT :l");
+		$st->bindValue(':l', (int)$limit, SQLITE3_INTEGER);
+		if($failedBefore !== null)
+			$st->bindValue(':b', (int)$failedBefore, SQLITE3_INTEGER);
+		$res = $st->execute();
+		$rows = [];
+		while($r = $res->fetchArray(SQLITE3_ASSOC))
+			$rows[] = $r;
+		return $rows;
+	}
+	function qrzCounts() {
+		$res = $this->db->query("SELECT IFNULL(qrz_status, 'new') s, COUNT(*) n FROM qso GROUP BY s");
+		$out = [];
+		while($r = $res->fetchArray(SQLITE3_NUM))
+			$out[$r[0]] = $r[1];
+		return $out;
+	}
+
+	// ---- Stats ----
+	function stats() {
+		$q = function($sql) {
+			$res = $this->db->query($sql);
+			$out = [];
+			while($r = $res->fetchArray(SQLITE3_NUM))
+				$out[] = ['k' => $r[0], 'n' => $r[1]] + (isset($r[2]) ? ['last' => $r[2]] : []);
+			return $out;
+		};
+		$t = $this->db->querySingle('SELECT COUNT(*), COUNT(DISTINCT call), MIN(qso_date), MAX(qso_date) FROM qso', true);
+		return [
+			'total' => $t['COUNT(*)'], 'calls' => $t['COUNT(DISTINCT call)'], 'first' => $t['MIN(qso_date)'], 'last' => $t['MAX(qso_date)'],
+			'via' => $q("SELECT IFNULL(via, '-') k, COUNT(*) n FROM qso GROUP BY k ORDER BY n DESC"),
+			'band' => $q("SELECT IFNULL(band, '-') k, COUNT(*) n FROM qso GROUP BY k ORDER BY n DESC"),
+			'mode' => $q("SELECT IFNULL(mode, '-') k, COUNT(*) n FROM qso GROUP BY k ORDER BY n DESC"),
+			'state' => $q("SELECT state k, COUNT(*) n FROM qso WHERE IFNULL(state, '') != '' GROUP BY k ORDER BY n DESC, k"),
+			'country' => $q("SELECT country k, COUNT(*) n FROM qso WHERE IFNULL(country, '') != '' GROUP BY k ORDER BY n DESC, k"),
+			'grid' => $q("SELECT substr(gridsquare, 1, 4) k, COUNT(*) n FROM qso WHERE IFNULL(gridsquare, '') != '' GROUP BY k ORDER BY n DESC, k"),
+			'year' => $q("SELECT substr(qso_date, 1, 4) k, COUNT(*) n FROM qso GROUP BY k ORDER BY k DESC"),
+			'net' => $q("SELECT net_id k, COUNT(*) n, MAX(qso_date) FROM qso WHERE IFNULL(net_id, '') != '' GROUP BY k ORDER BY n DESC"),
+			'top' => $q("SELECT call k, COUNT(*) n FROM qso GROUP BY k HAVING n > 1 ORDER BY n DESC, k LIMIT 10"),
+		];
+	}
+
+	// Contacts LoTW accepts: direct RF, with a band (or frequency) and a mode. Returns [rows, skipped count].
+	function lotwRows() {
+		$ok = [];
+		$skip = 0;
+		foreach($this->all() as $r)
+			if(in_array((string)$r['via'], self::LOTW_VIA, true) && ($r['band'] || $r['freq']) && $r['mode'])
+				$ok[] = $r;
+			else
+				$skip++;
+		return [$ok, $skip];
+	}
+	// One contact as ADIF for upload or LoTW: only standard fields (no JimScan app fields)
+	static function adifRecord($r) {
+		$out = '';
+		foreach(self::ADIF as $tag => $col) {
+			if(str_starts_with($tag, 'APP_'))
+				continue;
+			$v = $r[$col] ?? '';
+			if($col === 'freq' && $v !== '' && $v !== null)
+				$v = rtrim(rtrim(number_format((float)$v, 6, '.', ''), '0'), '.');
+			$out .= self::adifField($tag, $v);
+		}
+		return $out . '<EOR>';
+	}
+
 	function all() {
 		$res = $this->db->query('SELECT * FROM qso ORDER BY qso_date, time_on, qso_id');
 		$rows = [];

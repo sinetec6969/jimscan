@@ -18,9 +18,10 @@ $node = getAmiCfg($msg) ? $amicfg->node : '';
 pageInit();
 $colorKey = jimColorKey('nets');
 $canConnect = modifyOk() ? 'true' : 'false';
+$canLog = logbookOk() ? 'true' : 'false';
 $tz = htmlspecialchars(jimDisplayTz());
 echo <<<HTML
-<main class="jim" id="netsPage" data-localnode="$node" data-canconnect="$canConnect" data-tz="$tz">
+<main class="jim" id="netsPage" data-localnode="$node" data-canconnect="$canConnect" data-canlog="$canLog" data-tz="$tz">
 <div class="toolbar">
   <h1 class="grow" style="margin:0">Nets</h1>
   <span class="muted" id="clock"></span>

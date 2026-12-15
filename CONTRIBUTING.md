@@ -28,7 +28,7 @@ JimScan is AllScan plus additions, and it stays easy to merge AllScan updates in
 
   | Kind | Files |
   |---|---|
-  | Shared helpers | `include/jimscan.php`, `include/LogModel.php`, `include/Lookup.php`, `include/SysCmds.php`, `include/JimSettings.php`, `include/NetSched.php`, `include/NetAuto.php` |
+  | Shared helpers | `include/jimscan.php`, `include/LogModel.php`, `include/Lookup.php`, `include/SysCmds.php`, `include/JimSettings.php`, `include/NetSched.php`, `include/NetAuto.php`, `include/QrzLogbook.php` |
   | Pages | `nets.php`, `status.php`, `logbook.php`, `commands.php`, `station.php`, each with its `js/*.js` |
   | JSON APIs | `api/*.php` (use `jsonOut()` / `jsonErr()`; POSTs require the `X-JimScan: 1` header) |
   | Styling | `css/jimscan.css`, layered over AllScan's `css/main.css` |

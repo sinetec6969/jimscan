@@ -20,12 +20,15 @@ echo <<<HTML
   <h1 class="grow" style="margin:0">Logbook</h1>
   <a class="btn" href="$urlbase/api/log.php?a=export&amp;fmt=adif">Export ADIF</a>
   <a class="btn" href="$urlbase/api/log.php?a=export&amp;fmt=csv">Export CSV</a>
+  <a class="btn" href="$urlbase/api/log.php?a=export&amp;fmt=lotw" title="Direct RF contacts only, ready to sign with TQSL">Export for LoTW</a>
+  <button type="button" id="statsBtn">Stats</button>
   <label class="btn">Import&hellip;<input type="file" id="importFile" accept=".adi,.adif,.csv,.txt" hidden></label>
   <button type="button" id="settingsBtn">Settings</button>
 </div>
 
 <form id="qsoForm" class="card" autocomplete="off">
   <input type="hidden" name="qso_id">
+  <input type="hidden" name="net_id">
   <div class="row">
     <h3 class="grow" id="formTitle">New contact</h3>
     <span id="lookupStatus" class="muted"></span>
@@ -48,6 +51,7 @@ echo <<<HTML
     <label>Grid<input type="text" name="gridsquare" maxlength="8"></label>
     <label class="wide">Comment<input type="text" name="comment" maxlength="500"></label>
   </div>
+  <div id="callHint"></div>
   <div id="dupeWarn"></div>
   <div class="row" style="margin-top:8px">
     <button type="submit" class="primary">Save</button>
@@ -57,6 +61,14 @@ echo <<<HTML
     <span class="muted" id="lookupMeta"></span>
   </div>
 </form>
+
+<section id="statsCard" class="card" hidden></section>
+
+<div class="toolbar" id="qrzBar" hidden>
+  <span class="grow" id="qrzSummary"></span>
+  <button type="button" id="qrzUpload" class="primary">Upload to QRZ Logbook</button>
+  <button type="button" id="qrzRetry">Retry failed</button>
+</div>
 
 <div class="toolbar">
   <input type="search" id="q" placeholder="Search call, name, QTH, node, comment" class="grow">
@@ -74,10 +86,20 @@ echo <<<HTML
       <label>My grid<input type="text" name="my_gridsquare" maxlength="8"></label>
       <label>Default via<select name="default_via"></select></label>
       <label>Default mode<input type="text" name="default_mode" maxlength="12"></label>
+      <label>Default band<input type="text" name="default_band" maxlength="8" placeholder="none" title="Pre-filled on new contacts, e.g. your node radio's band (70cm). QRZ Logbook needs a band."></label>
       <label>QRZ username<input type="text" name="qrz_user" maxlength="40" autocomplete="off"></label>
       <label>QRZ password<input type="password" name="qrz_pass" maxlength="80" autocomplete="new-password" placeholder="unchanged"></label>
     </div>
     <p class="muted" id="qrzState"></p>
+    <h4>QRZ Logbook upload</h4>
+    <div class="qso-grid">
+      <label class="wide">QRZ Logbook API key<input type="password" name="qrz_logbook_key" maxlength="40" autocomplete="off" placeholder="unchanged"></label>
+    </div>
+    <p class="muted" id="qrzLbState"></p>
+    <p class="muted">Find the key on QRZ.com under <b>My Logbook → Settings → API</b> (QRZ includes it with some subscriptions).
+    It's stored in /etc/jimscan/secrets.ini on the Pi and never sent back to the browser. The logbook's callsign must match the
+    station callsign above.</p>
+    <div class="row"><button type="button" id="qrzTest">Test the key</button> <button type="button" id="clearQrzLb">Remove key</button></div>
     <p class="muted">QRZ needs an XML data subscription for full records; without one JimScan uses HamDB. The password is stored in /etc/jimscan/secrets.ini on the Pi and is never sent back to the browser.</p>
     <div class="row">
       <button type="button" class="primary" id="saveSettings">Save</button>

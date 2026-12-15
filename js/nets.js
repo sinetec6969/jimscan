@@ -6,6 +6,7 @@
 	const TZ = page.dataset.tz || 'America/New_York';
 	const localNode = page.dataset.localnode;
 	const canConnect = page.dataset.canconnect === 'true';
+	const canLog = page.dataset.canlog === 'true';
 	const S = window.NetSched;
 	const esc = s => jim.esc(s);
 	const fmt = (ms, o) => new Intl.DateTimeFormat('en-US', {timeZone: TZ, ...o}).format(new Date(ms));
@@ -71,6 +72,8 @@
 <div class="row" style="margin-top:6px">Node ${nodeButtons(n)}</div>
 ${statLine(n.nodes[0])}
 ${prefButtons(n)}
+${mode === 'now' && canLog ? `<div class="row" style="margin-top:6px"><a class="btn" href="logbook.php?${new URLSearchParams({net: n.id,
+	netname: n.name, node: n.nodes[0], via: 'AllStar'})}">✎ Log check-in</a></div>` : ''}
 <div class="row muted" style="margin-top:6px;font-size:12px"><span class="pill ${cls}">${label}</span>
 <a href="${esc(n.source)}" target="_blank" rel="noopener">source</a>${n.notes ? ' &middot; ' + esc(n.notes) : ''}</div>
 </div>`;
