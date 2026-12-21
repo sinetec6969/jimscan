@@ -1,6 +1,6 @@
 # JimScan
 
-**An AllStarLink node dashboard for the Raspberry Pi: scanning, net times, station status, a logbook and node commands in one phone-friendly page. Built in one long, slightly unhinged stretch of "okay, just one more feature."**
+**An AllStarLink node and DMR hotspot dashboard for the Raspberry Pi: scanning, net times, station status and history, a logbook, node commands and your Pi-Star in one phone-friendly page. Built in one long, slightly unhinged stretch of "okay, just one more feature."**
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 ![Version](https://img.shields.io/badge/version-0.7-informational)
@@ -8,7 +8,9 @@
 ![Built on AllScan](https://img.shields.io/badge/built%20on-AllScan-green)
 ![Coffee](https://img.shields.io/badge/coffee-yes-brown)
 
-![JimScan Scan page: live connection, favorites with stats, and the color key](docs/screenshots/jimscan-scan.png)
+![JimScan Scan page: the DMR hotspot strip showing a live call on TG 3100, the node's connection status, favorites with stats, and the color key](docs/screenshots/jimscan-scan.png)
+
+<sub>Scan page, v0.7. More: [DMR details](docs/screenshots/jimscan-dmr.png) · [Nets](docs/screenshots/jimscan-nets.png) · [Status and history](docs/screenshots/jimscan-status.png) · [On a phone](docs/screenshots/jimscan-phone.png) · [Commands](docs/screenshots/jimscan-commands.png)</sub>
 
 ## How this happened
 
@@ -16,7 +18,7 @@ It started innocently. I installed [AllScan](https://github.com/davidgsd/AllScan
 
 Then I wanted to know when the nets were. In *my* time zone. Then I wanted to know if the Pi was cooking itself. Then whether the SHARI was still plugged in, whether the node was still registered, who I'd just talked to, and why I still had to open Allmon3 just to run a command. And I wanted all of it on my phone, over Tailscale, from the couch.
 
-Somewhere around the third pot of coffee it got a name. Somewhere around the fourth it got a roadmap. Then the roadmap got finished, which I'm told is not how roadmaps are supposed to work.
+Somewhere around the third pot of coffee it got a name. Somewhere around the fourth it got a roadmap. Then the roadmap got finished, which I'm told is not how roadmaps are supposed to work. Then I looked over at the Pi-Star DMR hotspot sitting next to the node, and the roadmap got longer.
 
 So here's JimScan. It started on one station (KR4BPW: a Pi 5 with a SHARI on ASL3), and I'm sharing it because if you've read this far, you probably want the same thing. It runs **alongside** AllScan at `/jimscan/`, with its own database and logins, so trying it won't disturb your AllScan or Allmon3 setup. Huge thanks to NR9V: none of this exists without AllScan.
 
@@ -34,11 +36,12 @@ So here's JimScan. It started on one station (KR4BPW: a Pi 5 with a SHARI on ASL
 - services
 - Tailscale
 - your node's AllStarLink registration and public stats
+- the DMR hotspot, if you have one
 - internet reachability
 
 Plus a health check of your favorites: which ones are active, quiet, or quietly dead.
 
-**History.** The Pi now keeps a diary. Thirty days of CPU temperature, registration, internet and link counts, as charts on the Status page (7 or 30 days, with a per-day table), little trend lines on the cards, and uptime for the last week and month. It also watches each net's hub while the net is on the air. So the Nets page can tell you which nets actually happened, and point out the one that's been dead air two weeks running (its schedule probably changed and nobody told the internet).
+**History** ([screenshot](docs/screenshots/jimscan-status.png)). The Pi now keeps a diary. Thirty days of CPU temperature, registration, internet and link counts, as charts on the Status page (7 or 30 days, with a per-day table), little trend lines on the cards, and uptime for the last week and month. It also watches each net's hub while the net is on the air. So the Nets page can tell you which nets actually happened, and point out the one that's been dead air two weeks running (its schedule probably changed and nobody told the internet).
 
 **Logbook.** Callsign lookup from HamDB (free) or QRZ (with your login), duplicate warnings, and ADIF and CSV import and export.
 - The **✎ Log** link asks who you *actually* worked, because on a hub it's almost never the node's owner. (I learned this the embarrassing way.) The owner is offered as a one-click hint.
@@ -51,7 +54,7 @@ Plus a health check of your favorites: which ones are active, quiet, or quietly 
 
 **Station** (Admin). Pick your radio interface from the USB chips that are actually plugged in (no more squinting at `lsusb`), plus the time zone, the services shown on Status, and which home networks may reach JimScan. Only private ranges are accepted, because exposing your node to the open internet at 3 AM is how stories start.
 
-**DMR hotspot** (new in v0.7). Got a Pi-Star on the side? A strip at the top of the Scan page shows it at a glance: connected to BrandMeister or not, which talkgroups are linked (static, dynamic, auto-static, with their names), who was just heard, and a live **▶ CALL on TG** while someone's talking. Tap it for the last-heard list, local RF, the modem and frequency. The Status page gets a DMR card too.
+**DMR hotspot** (new in v0.7, [screenshot](docs/screenshots/jimscan-dmr.png)). Got a Pi-Star on the side? A strip at the top of the Scan page shows it at a glance: connected to BrandMeister or not, which talkgroups are linked (static, dynamic, auto-static, with their names), who was just heard, and a live **▶ CALL on TG** while someone's talking. Tap it for the last-heard list, local RF, the modem and frequency. The Status page gets a DMR card too.
 - Talkgroups come straight from BrandMeister, because Pi-Star 4.2's own BrandMeister panel asks an API BM has retired and cheerfully says "None" while you're linked to three talkgroups. (I found this out the confusing way.)
 - It's read-only, and nothing is installed on the hotspot: JimScan reads the Pi-Star's dashboard over your LAN or tailnet. Turn it on and press **Test** on the Station page, and it finds the hotspot ID by itself.
 - Managing talkgroups and the hotspot from JimScan is next on the roadmap.
@@ -65,7 +68,7 @@ Plus a health check of your favorites: which ones are active, quiet, or quietly 
 
 You get one message when a problem starts and one when it clears, sent from the Pi itself, so no browser needs to be open. It's capped so it can't blow up your phone at night.
 
-**Look.** Dark and light themes, works on a phone, and has an icon for your home screen.
+**Look.** Dark and light themes, works on a phone ([screenshot](docs/screenshots/jimscan-phone.png)), and has an icon for your home screen.
 
 ## Project status
 
@@ -127,6 +130,6 @@ JimScan follows AllScan closely. I merge AllScan's updates, and JimScan's change
 
 JimScan is a fork of [AllScan](https://github.com/davidgsd/AllScan), © David Gleason (NR9V). Like AllScan, it's licensed under the [GNU GPL v3](LICENSE). If you share or modify it, please keep the license and the credit to AllScan.
 
-Command templates follow [Allmon3](https://github.com/AllStarLink/Allmon3)'s format. Callsign data comes from [HamDB](https://hamdb.org) and [QRZ](https://www.qrz.com), and node statistics from [stats.allstarlink.org](https://stats.allstarlink.org).
+Command templates follow [Allmon3](https://github.com/AllStarLink/Allmon3)'s format. Callsign data comes from [HamDB](https://hamdb.org) and [QRZ](https://www.qrz.com), node statistics from [stats.allstarlink.org](https://stats.allstarlink.org), and DMR status from your own [Pi-Star](https://www.pistar.uk) dashboard and the [BrandMeister](https://brandmeister.network) API.
 
 73 de KR4BPW. Going to bed now. Probably.

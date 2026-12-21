@@ -48,6 +48,7 @@ After deploying, an Admin can change everything on the **Station** page:
 | Radio interface | The USB chips the Status page checks for. Devices attached now are listed, and likely radio chips (C-Media CM1xx audio, CH340 / FTDI / CP210x serial, AIOC) are marked, so you pick them with **Add**. The default is a SHARI (`0d8c:0012`, `1a86:7523`). |
 | Time zone | The zone the Nets page shows times in. Nets keep their own published zones. |
 | Services | The systemd units shown on the Status page. |
+| DMR hotspot | Optional. Turn it on, enter your Pi-Star's address (`pi-star`, `pi-star.local`, its tailnet name or a private IP; hotspots on your tailnet are suggested) and press **Test**: it finds the DMR ID and BrandMeister hotspot ID and checks that BrandMeister knows the hotspot. JimScan only reads the Pi-Star's dashboard and BrandMeister's public API, and nothing is installed or changed on the hotspot. |
 | Alerts | Push notifications through [ntfy](https://ntfy.sh): the server (ntfy.sh or your own), a topic name that's hard to guess (the **Random** button makes one), an optional access token, and which problems to report. **Send a test alert** checks it before you save. The token is never sent back to the browser. |
 | Home network access | The private LAN ranges allowed to reach `/jimscan/`. Your tailnet (`100.64.0.0/10`) and the Pi itself are always allowed, and public ranges are refused. Changing who can reach JimScan needs root, so a LAN change takes effect at the next `sudo ./deploy.sh`. The page shows when one is pending. |
 
