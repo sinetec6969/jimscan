@@ -15,7 +15,7 @@ if($_SERVER['REQUEST_METHOD'] !== 'POST') {
 	$s['alerts']['ntfy_token'] = ''; // write-only, like the QRZ password
 	jsonOut(['ok' => true, 'settings' => $s, 'defaults' => jimSettingsDefaults(),
 		'saved' => is_file(JIM_SETTINGSFILE), 'usb_detected' => jimUsbScan(),
-		'lan_detected' => $st['lan_detected'] ?? [], 'lan_applied' => jimLanApplied(),
+		'lan_detected' => $st['lan_detected'] ?? [], 'lan_applied' => jimLanApplied(), 'dmr_detected' => $st['dmr_detected'] ?? [],
 		'alerts_status' => $st['alerts'] ?? null, 'nets' => array_map(fn($n) => $n['name'], jimNetsLoad()),
 		'tz_list' => DateTimeZone::listIdentifiers()]);
 }
@@ -27,6 +27,7 @@ if(!is_array($in))
 $cur = jimSettings();
 // Station-wide lists edited on other pages are kept unless sent
 $in['followed_nets'] = $in['followed_nets'] ?? $cur['followed_nets'];
+$in['dmr'] = $in['dmr'] ?? $cur['dmr'];
 // The ntfy token is write-only: null keeps the saved one, '' with clear_token removes it
 if(is_array($in['alerts'] ?? null) && ($in['alerts']['ntfy_token'] ?? null) === null)
 	$in['alerts']['ntfy_token'] = empty($in['alerts']['clear_token']) ? $cur['alerts']['ntfy_token'] : '';

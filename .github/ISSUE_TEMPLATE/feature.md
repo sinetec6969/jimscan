@@ -11,4 +11,4 @@ labels: enhancement
 **How you imagine it working**
 
 **Roadmap**
-<!-- Is it related to a milestone in ROADMAP.md (v0.3 setup, v0.4 alerts, v0.5 logbook, v0.6 history)? -->
+<!-- Is it related to a milestone in ROADMAP.md (v0.3 setup, v0.4 alerts, v0.5 logbook, v0.6 history, v0.7 DMR hotspot)? -->

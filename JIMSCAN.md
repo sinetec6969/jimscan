@@ -6,6 +6,7 @@ scanning, favorites and connect features and adds:
 - **Nets**: on now, up next and this week, in Eastern Time, calculated from each net's published time zone, so daylight saving is handled automatically.
 - **Status**: Pi health (temperature, undervoltage/throttling, memory, disk), the SHARI USB chips, services, Tailscale, AllStarLink registration and public stats, and favorites health.
 - **Logbook**: contacts with QRZ/HamDB lookup, duplicate warnings, ADIF/CSV import and export, a **Log** link from the live connection table (asks who you worked; the node owner is a hint), net check-ins from the Nets page, QRZ Logbook upload, a LoTW export (RF contacts only) and stats.
+- **DMR hotspot**: a strip on the Scan page and a card on the Status page for a Pi-Star DMR hotspot: BrandMeister connection, talkgroups, last heard (read-only).
 - **Modern UI**: dark and light themes, a phone-friendly layout, and an iPhone home-screen icon.
 
 License: GPLv3, same as AllScan. If you share JimScan, keep the license and the credit to AllScan.
@@ -23,6 +24,7 @@ License: GPLv3, same as AllScan. If you share JimScan, keep the license and the 
 | Auto-monitor | AllScan schedule `/etc/jimscan/schedule.json` (entries tagged `jimnet`, re-timed each minute by `_tools/runSchedule.php`); links it started: `/etc/jimscan/netauto.json`. Needs Cfgs → Scheduled Connects on. |
 | History | `/etc/jimscan/history/history.db`: 5-minute samples (30 days) and net activity (120 days), written by the collector; Status page charts, Nets page Recent marks |
 | Alerts | sent by the collector (`/usr/local/lib/jimscan/jimscan_alerts.py`); state `/run/jimscan/alerts.json` |
+| DMR hotspot | read by the collector (`/usr/local/lib/jimscan/jimscan_dmr.py`) into `status.json`'s `dmr` section; BrandMeister talkgroup names `/etc/jimscan/cache/dmr/talkgroups.json`; settings in `settings.json` (`dmr`) |
 | Net schedule | `data/nets.json` |
 
 AllScan at `/allscan/` is untouched and keeps its own database, login and favorites.
@@ -61,7 +63,7 @@ sudo ./deploy.sh
 Upstream files JimScan changes, all marked `// JimScan:`:
 - `include/common.php`: data dir, brand, nav, head hook
 - `include/scheduleUtils.php` and `include/CfgModel.php`: `/etc/jimscan` paths
-- `index.php`: update message
+- `index.php`: update message, DMR hotspot strip (one line before `showConnStatusTable()`)
 
 Everything else is in new files. `AllScanInstallUpdate.php` was removed on purpose: it would install upstream AllScan.
 
@@ -123,6 +125,28 @@ Every stats.allstarlink.org lookup goes through one shared cache, `/etc/jimscan/
 - **Collector:** each 30 s run refreshes up to 3 cache entries older than 10 minutes, for the nodes in the favorites lists (not the sample) and `nets.json`. It skips the run while a page is fetching stats itself, and stops on a 429. That's at most 6 requests a minute; ASL allows about 30 per address.
 - **Status / Nets:** favorites health and the nets' live state read the same cache (up to 30 min and 2 min old) and fetch at most 3 or 4 missing nodes per request.
 
+## DMR hotspot (Pi-Star)
+
+Set it up on the Station page: tick **Show the DMR hotspot**, enter the Pi-Star's address and press **Test**. Test finds the DMR ID and the BrandMeister hotspot ID (the DMR ID plus a 2-digit suffix, e.g. `312345601`) and checks that BrandMeister knows it. Then **Save**. The strip appears on the Scan page within 30 s.
+
+- **Address:** only the home LAN or the tailnet, e.g. `pi-star.<your-tailnet>.ts.net`, `pi-star.local`, or a 10.x / 192.168.x / 100.x address. Anything else is refused, so the collector can't be aimed at the internet.
+- **What's read:**
+  - Every 30 s, the Pi-Star's dashboard fragments, which need no login: `/mmdvmhost/repeaterinfo.php`, `lh.php` and `localtx.php`.
+  - Every 60 s, BrandMeister's public API v2: `/device/<id>` and `/device/<id>/profile`.
+  - Once a day, BM's talkgroup names.
+  - Nothing is installed on the Pi-Star and nothing on it changes.
+- **Talkgroups come from BrandMeister, not from Pi-Star's BrandMeister panel.** Pi-Star 4.2.3's panel asks an API BM has retired and shows "None" even when talkgroups are linked.
+- **Colors:**
+
+  | Color | When |
+  |---|---|
+  | Red | the Pi-Star doesn't answer, DMR mode is off, its DMR network is down, or BrandMeister hasn't heard from the hotspot for 15 min (it normally hears from it every minute) |
+  | Yellow | no hotspot ID, the BM API is unreachable or out of date, or an activity list couldn't be read |
+
+- **Times:** last-heard times are read in the Pi-Star's own time zone, which JimScan assumes is the display time zone (or UTC, if the Pi-Star shows UTC). If the Pi-Star shows another zone, the strip says so.
+- **Location:** if BrandMeister shows the hotspot at Pi-Star's default location (lat 50, lon −3, in Wales), the strip's details say so. Fix it in Pi-Star's Configuration page.
+- **Check by hand:** `python3 tools/jimscan_dmr.py pi-star.local 312345601 America/New_York` prints what the collector would see.
+
 ## Rollback / removal
 
 ```
@@ -141,4 +165,5 @@ AllScan is unaffected.
 - `php tests/logbook.test.php [--online]`: validation, CRUD, search escaping, duplicate detection, ADIF/CSV round trips, imports, lookup (live HamDB with `--online`).
 - `php tests/syscmds.test.php`: Commands page template parsing (including your Allmon3 file), refused commands and the read-only list.
 - `node tests/favstats.smoke.js http://127.0.0.1/jimscan [cookie-jar] [favorites.ini]`: runs the real Scan page script and checks that the favorites table fills from the cache in one request.
-- `node tests/pages.smoke.js http://127.0.0.1/jimscan`: runs the real Nets and Status page scripts against a running JimScan and checks that they render (anonymous access, so Public Permission must be at least Read-Only).
+- `python3 tests/dmr.test.py`: Pi-Star fragment parsing (from fixtures with made-up calls), BrandMeister talkgroups and carry-forward, the green / yellow / red verdict, time zones, the talkgroup-name cache, and the allowed Pi-Star addresses.
+- `node tests/pages.smoke.js http://127.0.0.1/jimscan`: runs the real Nets and Status page scripts and the DMR strip against a running JimScan and checks that they render (anonymous access, so Public Permission must be at least Read-Only).

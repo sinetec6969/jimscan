@@ -75,6 +75,7 @@ if(!isset($parms))
 $remNode = (isset($parms['node']) && validDbID($parms['node']) &&
 			strlen($parms['node']) < 9) ? $parms['node'] : '';
 
+echo jimDmrStrip(); // JimScan: DMR hotspot strip
 showConnStatusTable();
 showNodeCtrlForm();
 

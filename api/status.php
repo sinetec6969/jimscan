@@ -12,5 +12,6 @@ $s['age_s'] = time() - (int)($s['generated'] ?? 0);
 if(!(isset($user->user_id) && validDbID($user->user_id))) {
 	unset($s['tailscale']['ips'], $s['asterisk']['registration_raw']);
 	$s['tailscale']['dns_name'] = '(log in to see)';
+	unset($s['dmr']['pistar']['host'], $s['dmr_detected']);
 }
 jsonOut(['ok' => true, 'status' => $s]);

@@ -36,5 +36,10 @@
    "astdb": true,
    "nets": true
   }
+ },
+ "dmr": {
+  "enabled": false,
+  "pistar_host": "",
+  "hotspot_id": ""
  }
 }

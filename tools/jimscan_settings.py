@@ -20,6 +20,10 @@ NTFY_URL_RE = re.compile(r"^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~
 TOPIC_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 TOKEN_RE = re.compile(r"^[A-Za-z0-9_.-]{1,128}$")
 TRIGGERS = ("registration", "network", "temperature", "power", "services", "astdb", "nets")
+HOSTNAME_RE = re.compile(r"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$")
+HOTSPOT_ID_RE = re.compile(r"^[0-9]{6,9}$")
+# Where the DMR hotspot may be: home LAN or tailnet only, so the collector can never be aimed at the internet
+DMR_NETS = ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10")
 # Used only if data/settings-default.json can't be read (keep in step with that file)
 BUILTIN = {
     "display_tz": "",
@@ -29,6 +33,7 @@ BUILTIN = {
     "followed_nets": [],
     "alerts": {"enabled": False, "ntfy_url": "https://ntfy.sh", "ntfy_topic": "", "ntfy_token": "", "temp_c": 75,
                "net_minutes": 10, "triggers": {t: True for t in TRIGGERS}},
+    "dmr": {"enabled": False, "pistar_host": "", "hotspot_id": ""},
 }
 
 
@@ -58,15 +63,18 @@ def load(settings_path, defaults_path):
         s["display_tz"] = ""
     s["followed_nets"] = [x for x in s.get("followed_nets") or [] if isinstance(x, str) and NET_ID_RE.match(x)]
     s["alerts"] = clean_alerts(s.get("alerts"))
+    s["dmr"] = clean_dmr(s.get("dmr"))
     return s
 
 
 def overlay(s, d):
-    """Copy known keys from d into s; the alerts block (and its triggers) is merged key by key."""
+    """Copy known keys from d into s; the alerts block (and its triggers) and the dmr block are merged key by key."""
     for k, v in d.items():
         if k not in s:
             continue
-        if k == "alerts" and isinstance(v, dict):
+        if k == "dmr" and isinstance(v, dict) and isinstance(s.get("dmr"), dict):
+            s["dmr"] = {**s["dmr"], **v}
+        elif k == "alerts" and isinstance(v, dict):
             trig = dict(s["alerts"].get("triggers") or {})
             if isinstance(v.get("triggers"), dict):
                 trig.update(v["triggers"])
@@ -90,6 +98,40 @@ def clean_alerts(a):
     }
     out["ntfy_url"] = out["ntfy_url"].rstrip("/")
     if not out["ntfy_topic"]:
+        out["enabled"] = False
+    return out
+
+
+def dmr_host(text):
+    """The Pi-Star's address, normalized, or "" if not allowed. Allowed: a private or tailnet IPv4 address, or a
+    host name that stays on the home network or the tailnet (one label like "pi-star", *.local, *.ts.net).
+    Same rules as jimDmrHost() in include/JimSettings.php."""
+    h = str(text).strip().lower().rstrip(".") if isinstance(text, str) else ""
+    if not h or len(h) > 253:
+        return ""
+    try:
+        ip = ipaddress.ip_address(h)
+    except ValueError:
+        ip = None
+    if ip is not None:
+        ok = ip.version == 4 and any(ip in ipaddress.ip_network(n) for n in DMR_NETS)
+        return str(ip) if ok else ""
+    if not HOSTNAME_RE.match(h) or re.match(r"^[0-9.]+$", h):
+        return ""
+    return h if ("." not in h or h.endswith(".local") or h.endswith(".ts.net")) else ""
+
+
+def clean_dmr(d):
+    """Validated DMR hotspot settings. Same rules as jimDmrClean() in include/JimSettings.php."""
+    d = d if isinstance(d, dict) else {}
+    hid = d.get("hotspot_id")
+    hid = str(hid) if isinstance(hid, (str, int)) and not isinstance(hid, bool) else ""
+    out = {
+        "enabled": d.get("enabled") is True,
+        "pistar_host": dmr_host(d.get("pistar_host")),
+        "hotspot_id": hid if HOTSPOT_ID_RE.match(hid) else "",
+    }
+    if not out["pistar_host"]:
         out["enabled"] = False
     return out
 

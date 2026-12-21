@@ -12,11 +12,13 @@ function makeDom(ids, data = {}) {
 	const el = id => els[id] ??= {id, innerHTML: '', textContent: '', value: '', checked: true, hidden: false,
 		dataset: data[id] || {}, options: [], className: '', listeners: {},
 		addEventListener(t, f) { (this.listeners[t] ??= []).push(f); },
-		insertAdjacentHTML(_, h) { this.innerHTML += h; }, appendChild() {}, append() {}};
+		insertAdjacentHTML(_, h) { this.innerHTML += h; }, appendChild() {}, append() {},
+		querySelector(sel) { return el(id + ' ' + sel); }, classList: {add() {}, remove() {}, toggle() {}}};
 	ids.forEach(el);
 	const document = {
 		documentElement: {dataset: {}},
 		getElementById: el,
+		hidden: false,
 		querySelector: sel => sel === 'a.logo' ? {getAttribute: () => new URL(BASE).pathname + '/'} : null,
 		querySelectorAll: () => [],
 		createElement: () => el('_tmp' + Math.random()),
@@ -66,12 +68,25 @@ async function run(name, scripts, ids, data, waitMs, check) {
 		['statusPage', 'overall', 'statusAge', 'statusErr', 'statusCards', 'favsSel', 'favsSummary', 'favsHealth'],
 		{}, 8000, els => {
 			const p = [];
-			if((els.statusCards.innerHTML.match(/class="card"/g) || []).length !== 6) p.push('expected 6 status cards: ' + els.statusErr.innerHTML);
+			const want = /<h3 class="grow">DMR hotspot</.test(els.statusCards.innerHTML) ? 7 : 6;
+			if((els.statusCards.innerHTML.match(/class="card"/g) || []).length !== want) p.push(`expected ${want} status cards: ` + els.statusErr.innerHTML);
 			if(!/<table/.test(els.favsHealth.innerHTML)) p.push('no favorites health table: ' + els.favsHealth.innerHTML);
 			return p;
 		});
 	console.log('   overall:', st.overall.textContent, '|', st.statusAge.textContent, '| favs:', st.favsSummary.textContent);
 	for(const m of st.statusCards.innerHTML.matchAll(/<h3 class="grow">([^<]+)<\/h3><span class="pill (\w+)">/g))
 		console.log(`   card ${m[1]}: ${m[2]}`);
+	const dmrOn = await fetch(BASE + '/api/dmr.php').then(r => r.json()).catch(() => ({}));
+	const dm = await run('dmr strip renders', ['js/jimscan.js', 'js/dmr.js'], ['dmrStrip'], {}, 4000, els => {
+		const p = [], line = els['dmrStrip .dmrline'], body = els['dmrStrip .dmrbody'];
+		if(!dmrOn.ok)
+			p.push('api/dmr.php: ' + (dmrOn.error || 'no answer'));
+		else if(!dmrOn.enabled)
+			!els.dmrStrip.hidden && p.push('strip shown with DMR off');
+		else if(dmrOn.dmr && (!line.innerHTML || !/Talkgroups/.test(body.innerHTML)))
+			p.push('strip empty: ' + line.innerHTML);
+		return p;
+	});
+	console.log('   dmr:', dmrOn.enabled ? `${dm['dmrStrip .dmrdot'].className} | ${dm['dmrStrip .dmrline'].innerHTML.replace(/<[^>]+>/g, '')}` : 'off');
 	process.exit(process.exitCode || 0); // page timers keep running otherwise
 })();

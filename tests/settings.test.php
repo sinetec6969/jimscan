@@ -90,6 +90,44 @@ foreach($alertCases as $i => $c) {
 	ok(!$php['enabled'] || $php['ntfy_topic'] !== '', "alerts case $i: never on without a topic");
 }
 
+// DMR hotspot: the collector fetches http://<pistar_host>/..., so the address must stay on the LAN or tailnet.
+// PHP (web form) and Python (collector, which re-reads the web-written file) must agree on every address.
+$hosts = ['pi-star', 'Pi-Star.local.', 'pi-star.tailabc123.ts.net', '100.101.102.103', '192.168.1.50', '10.0.0.9', '172.20.1.2',
+	'8.8.8.8', 'example.com', 'pi-star.example.com', '169.254.1.1', '127.0.0.1', '100.128.0.1', '172.32.0.1', 'pi star',
+	'pi-star/../x', '1.2.3', '', '-bad.local', "pi-star.local\nHost: x", 'fd7a:115c:a1e0::1', '010.0.0.1', 'pi-star.local:8080',
+	'user@pi-star', str_repeat('a', 64) . '.local', 'xn--bcher-kva.local'];
+$pyHosts = json_decode(shell_exec('python3 -I -c ' . escapeshellarg('import json,sys; sys.path.insert(0, sys.argv[1]); import jimscan_settings as j; print(json.dumps([j.dmr_host(h) for h in json.loads(sys.argv[2])]))')
+	. ' ' . escapeshellarg("$root/tools") . ' ' . escapeshellarg(json_encode($hosts))), true);
+foreach($hosts as $i => $h) {
+	$php = jimDmrHost($h) ?? '';
+	ok($php === $pyHosts[$i], 'dmr host ' . json_encode($h) . ' -> ' . json_encode($php) . ' (PHP and Python agree)');
+	ok($php === '' || !preg_match('/^(8\.|127\.|169\.254\.)|example\.com|[\s\/:@]/', $php), 'dmr host ' . json_encode($h) . ': never public, never injected');
+}
+$dmrCases = [
+	['enabled' => true, 'pistar_host' => 'pi-star.local', 'hotspot_id' => '310999901'],
+	['enabled' => true, 'pistar_host' => '8.8.8.8', 'hotspot_id' => '310999901'],
+	['enabled' => true, 'pistar_host' => '', 'hotspot_id' => ''],
+	['enabled' => 'yes', 'pistar_host' => 'pi-star'],
+	['enabled' => false, 'pistar_host' => 'PI-STAR', 'hotspot_id' => 310999901],
+	['pistar_host' => 'pi-star', 'hotspot_id' => '12ab'],
+	['pistar_host' => ['x'], 'hotspot_id' => ['1']],
+	[],
+];
+$pyDmr = json_decode(shell_exec('python3 -I -c ' . escapeshellarg('import json,sys; sys.path.insert(0, sys.argv[1]); import jimscan_settings as j; print(json.dumps([j.clean_dmr(c) for c in json.loads(sys.argv[2])]))')
+	. ' ' . escapeshellarg("$root/tools") . ' ' . escapeshellarg(json_encode($dmrCases))), true);
+foreach($dmrCases as $i => $c) {
+	$e = [];
+	$php = jimDmrClean($c, $e);
+	ok($php === $pyDmr[$i], "dmr case $i: PHP and Python agree" . ($e ? ' (refused: ' . count($e) . ' problem(s))' : ''));
+	ok(!$php['enabled'] || $php['pistar_host'] !== '', "dmr case $i: never on without an address");
+}
+$e = [];
+jimDmrClean(['enabled' => true, 'pistar_host' => '8.8.8.8', 'hotspot_id' => 'x'], $e);
+ok(count($e) === 3, 'public address, bad ID and "on without an address" all reported');
+// Saving other settings without a dmr block keeps the saved one (api/settings.php relies on the overlay)
+$s = jimSettingsOverlay(jimSettingsDefaults(), ['dmr' => ['enabled' => true, 'pistar_host' => 'pi-star']]);
+ok($s['dmr'] === ['enabled' => true, 'pistar_host' => 'pi-star', 'hotspot_id' => ''], 'dmr block merged key by key over the defaults');
+
 array_map('unlink', glob("$tmp/*"));
 rmdir($tmp);
 echo "$n tests passed\n";

@@ -13,7 +13,8 @@ define('JIM_FIXED_ACCESS', ['127.0.0.1', '::1', '100.64.0.0/10', 'fd7a:115c:a1e0
 function jimSettingsDefaults() {
 	global $wwwroot, $asdir;
 	$d = json_decode((string)@file_get_contents("$wwwroot/$asdir/data/settings-default.json"), true);
-	return is_array($d) ? $d : ['display_tz' => '', 'lan_ranges' => [], 'usb_devices' => [], 'services' => []];
+	return is_array($d) ? $d : ['display_tz' => '', 'lan_ranges' => [], 'usb_devices' => [], 'services' => [],
+		'dmr' => ['enabled' => false, 'pistar_host' => '', 'hotspot_id' => '']];
 }
 
 // Effective settings: defaults overlaid with the saved file, each value validated.
@@ -29,12 +30,14 @@ function jimSettings($reload=false) {
 	return $cache = jimSettingsClean($s, $err);
 }
 
-// Copy known keys from $d into $s; the alerts block (and its triggers) is merged key by key.
+// Copy known keys from $d into $s; the alerts block (and its triggers) and the dmr block are merged key by key.
 function jimSettingsOverlay($s, $d) {
 	foreach($d as $k => $v) {
 		if(!array_key_exists($k, $s))
 			continue;
-		if($k === 'alerts' && is_array($v)) {
+		if($k === 'dmr' && is_array($v) && is_array($s['dmr'] ?? null)) {
+			$s['dmr'] = array_merge($s['dmr'], $v);
+		} elseif($k === 'alerts' && is_array($v)) {
 			$trig = array_merge((array)($s['alerts']['triggers'] ?? []), is_array($v['triggers'] ?? null) ? $v['triggers'] : []);
 			$s['alerts'] = array_merge((array)$s['alerts'], $v, ['triggers' => $trig]);
 		} else {
@@ -53,7 +56,7 @@ function jimDisplayTz() {
 // Validate and normalize. Bad entries are dropped and described in $err.
 function jimSettingsClean($in, &$err) {
 	$out = ['display_tz' => '', 'lan_ranges' => [], 'usb_devices' => [], 'services' => [], 'followed_nets' => [],
-		'alerts' => []];
+		'alerts' => [], 'dmr' => []];
 	$tz = trim((string)($in['display_tz'] ?? ''));
 	if($tz !== '') {
 		if(in_array($tz, DateTimeZone::listIdentifiers(DateTimeZone::ALL_WITH_BC), true))
@@ -94,7 +97,53 @@ function jimSettingsClean($in, &$err) {
 		if(is_string($id) && preg_match('/^[a-z0-9][a-z0-9-]{0,39}$/', $id) && !in_array($id, $out['followed_nets'], true))
 			$out['followed_nets'][] = $id;
 	$out['alerts'] = jimAlertsClean((array)($in['alerts'] ?? []), $err);
+	$out['dmr'] = jimDmrClean((array)($in['dmr'] ?? []), $err);
 	return $out;
+}
+
+// DMR hotspot settings. Same rules as clean_dmr() in tools/jimscan_settings.py; problems are added to $err.
+function jimDmrClean($d, &$err) {
+	$out = ['enabled' => ($d['enabled'] ?? false) === true, 'pistar_host' => '', 'hotspot_id' => ''];
+	$h = $d['pistar_host'] ?? '';
+	if(is_string($h) && trim($h) !== '') {
+		$out['pistar_host'] = jimDmrHost($h) ?? '';
+		if($out['pistar_host'] === '')
+			$err[] = "\"" . jimCut(trim($h), 60) . "\" is not allowed as the Pi-Star address: use its name on your network or tailnet "
+				. '(e.g. pi-star, pi-star.local, pi-star.your-tailnet.ts.net) or a private or Tailscale IP address';
+	}
+	$id = $d['hotspot_id'] ?? '';
+	$id = (is_string($id) || is_int($id)) ? trim((string)$id) : '';
+	if($id !== '') {
+		if(preg_match('/^[0-9]{6,9}$/', $id))
+			$out['hotspot_id'] = $id;
+		else
+			$err[] = 'The hotspot ID is the 6 to 9 digit ID BrandMeister knows it by (often your DMR ID plus 2 digits)';
+	}
+	if($out['enabled'] && $out['pistar_host'] === '') {
+		$out['enabled'] = false;
+		$err[] = 'Enter the Pi-Star address before turning the DMR hotspot on';
+	}
+	return $out;
+}
+
+// The Pi-Star's address, normalized, or null if not allowed: a private or tailnet IPv4 address, or a host name that
+// stays on the home network or tailnet (one label, *.local, *.ts.net). Same rules as dmr_host() in jimscan_settings.py.
+function jimDmrHost($text) {
+	if(!is_string($text))
+		return null;
+	$h = rtrim(strtolower(trim((string)$text)), '.');
+	if($h === '' || strlen($h) > 253)
+		return null;
+	if(filter_var($h, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false) {
+		$ip = ip2long($h);
+		foreach([['10.0.0.0', 8], ['172.16.0.0', 12], ['192.168.0.0', 16], ['100.64.0.0', 10]] as [$net, $len])
+			if(($ip & (-1 << (32 - $len))) === (ip2long($net) & (-1 << (32 - $len))))
+				return long2ip($ip);
+		return null;
+	}
+	if(!preg_match('/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$/D', $h) || preg_match('/^[0-9.]+$/', $h))
+		return null;
+	return (strpos($h, '.') === false || str_ends_with($h, '.local') || str_ends_with($h, '.ts.net')) ? $h : null;
 }
 
 // Alert settings. Same rules as clean_alerts() in tools/jimscan_settings.py; problems are added to $err.

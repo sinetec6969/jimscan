@@ -97,6 +97,58 @@
 		$('alTest').disabled = false;
 	}
 
+	function dmrBody() {
+		return {enabled: $('dmrEnabled').checked, pistar_host: $('dmrHost').value.trim(), hotspot_id: $('dmrId').value.trim()};
+	}
+
+	function renderDmrDetected() {
+		const det = (data.dmr_detected || []).filter(d => d.host && d.host !== $('dmrHost').value.trim());
+		$('dmrDetected').innerHTML = det.length ? 'Found on your tailnet: ' + det.map(d => `<code>${esc(d.host)}</code>`
+			+ (d.online ? '' : ' <span class="muted">(offline)</span>') + ` <button type="button" data-dmrhost="${esc(d.host)}">Use</button>`).join(' ') : '';
+	}
+
+	async function testDmr() {
+		const host = $('dmrHost').value.trim();
+		const out = $('dmrProbe');
+		if(!host)
+			return jim.toast('Enter the Pi-Star address first');
+		$('dmrTest').disabled = true;
+		out.innerHTML = '<p class="muted">Looking&hellip;</p>';
+		try {
+			const r = await jim.api('/api/dmr.php?a=probe&host=' + encodeURIComponent(host));
+			if(!r.reachable) {
+				out.innerHTML = `<p class="warnbox">Couldn't reach ${esc(r.host)}: ${esc(r.error)}</p>`;
+			} else if(!r.pistar) {
+				out.innerHTML = `<p class="warnbox">${esc(r.error)}</p>`;
+			} else {
+				let msg = `<span class="pill good">Pi-Star found</span> ${esc(r.version || '')} <span class="muted">(${esc(r.ms)} ms)</span>`;
+				if(r.dmr_id)
+					msg += `<br>DMR ID ${esc(r.dmr_id)}${r.rx_mhz ? ` · ${esc(r.rx_mhz)} MHz` : ''}`;
+				if(r.hotspot_id) {
+					msg += `<br>BrandMeister hotspot ID <b>${esc(r.hotspot_id)}</b>${r.master ? ` on ${esc(r.master)}` : ''}`;
+					msg += r.bm ? ` · ${pillTxt('good', `BrandMeister knows it: ${r.bm.callsign}, ${r.bm.status_text}`)}`
+						: ` · ${pillTxt('warn', r.bm_error || 'not checked')}`;
+					if($('dmrId').value.trim() !== r.hotspot_id) {
+						$('dmrId').value = r.hotspot_id;
+						changed();
+					}
+				} else {
+					msg += '<br><span class="pill warn">no BrandMeister ID found</span> Is DMR on BrandMeister set up on the Pi-Star? '
+						+ 'You can type the hotspot ID in by hand.';
+				}
+				if(!$('dmrEnabled').checked) {
+					$('dmrEnabled').checked = true;
+					changed();
+				}
+				out.innerHTML = `<p>${msg}</p><p class="muted">Press <b>Save</b> to use it.</p>`;
+			}
+		} catch(e) {
+			out.innerHTML = `<p class="error">${esc(e.message)}</p>`;
+		}
+		$('dmrTest').disabled = false;
+	}
+	const pillTxt = (lvl, t) => `<span class="pill ${lvl}">${esc(t)}</span>`;
+
 	function fill(s) {
 		$('tz').value = s.display_tz;
 		usb = s.usb_devices.map(d => ({...d}));
@@ -106,6 +158,10 @@
 		renderUsb();
 		renderLan();
 		renderAlerts(s.alerts);
+		$('dmrEnabled').checked = s.dmr.enabled;
+		$('dmrHost').value = s.dmr.pistar_host;
+		$('dmrId').value = s.dmr.hotspot_id;
+		renderDmrDetected();
 	}
 
 	async function load() {
@@ -122,7 +178,7 @@
 
 	async function save() {
 		const body = {display_tz: $('tz').value.trim(), usb_devices: usb, services: lines('services'), lan_ranges: lines('lan'),
-			alerts: alertsBody()};
+			alerts: alertsBody(), dmr: dmrBody()};
 		$('stErr').innerHTML = '';
 		try {
 			const r = await jim.api('/api/settings.php', {method: 'POST',
@@ -147,6 +203,10 @@
 	$('alertsCard').addEventListener('input', changed);
 	$('alertsCard').addEventListener('change', changed);
 	$('alTest').addEventListener('click', testAlert);
+	$('dmrCard').addEventListener('input', changed);
+	$('dmrCard').addEventListener('change', changed);
+	$('dmrHost').addEventListener('input', renderDmrDetected);
+	$('dmrTest').addEventListener('click', testDmr);
 	$('alGen').addEventListener('click', () => {
 		const b = crypto.getRandomValues(new Uint8Array(8));
 		$('alTopic').value = 'jimscan-' + [...b].map(x => 'abcdefghjkmnpqrstuvwxyz23456789'[x % 31]).join('');
@@ -169,6 +229,10 @@
 			const d = data.usb_detected.find(x => x.id === t.dataset.add);
 			usb.push({id: d.id, name: d.kind || d.product || d.id});
 			renderUsb();
+			changed();
+		} else if(t.dataset.dmrhost !== undefined) {
+			$('dmrHost').value = t.dataset.dmrhost;
+			renderDmrDetected();
 			changed();
 		} else if(t.dataset.lan !== undefined) {
 			$('lan').value = [...lines('lan'), t.dataset.lan].join('\n');

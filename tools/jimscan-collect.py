@@ -17,12 +17,16 @@ It also keeps a 30-day history (tools/jimscan_history.py, /etc/jimscan/history/h
 active each net's hub was during the net.
 
 If alerts are turned on (Station page), it also sends push notifications through ntfy (tools/jimscan_alerts.py).
+
+If a DMR hotspot is set up (Station page), it also reads the Pi-Star's status and its BrandMeister talkgroups
+(tools/jimscan_dmr.py). That is read-only too.
 """
 import glob, json, os, re, shutil, socket, subprocess, sys, time, urllib.error, urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import jimscan_settings  # noqa: E402  (installed next to this script)
 import jimscan_alerts  # noqa: E402
+import jimscan_dmr  # noqa: E402
 import jimscan_history  # noqa: E402
 import jimscan_nets  # noqa: E402
 
@@ -292,6 +296,17 @@ def main():
         "asterisk": asterisk(node),
     }
     status["network"] = network(node, prev.get("network"))
+    if cfg["dmr"]["enabled"]:
+        try:
+            status["dmr"] = jimscan_dmr.collect(cfg["dmr"], prev.get("dmr"), cfg["display_tz"])
+        except Exception as e:  # the hotspot must never stop the status file
+            status["dmr"] = {"enabled": True, "level": "warn", "problems": [f"DMR check failed: {e}"[:200]],
+                             "error": f"DMR check failed: {e}"[:200]}
+    else:
+        try:
+            status["dmr_detected"] = jimscan_dmr.detect()  # suggestions for the Station page
+        except Exception:
+            status["dmr_detected"] = []
     nets = jimscan_nets.load(WEB_DIR + "/data/nets.json")
     if not to_stdout:
         status["stats_cache"] = warm_cache(jimscan_history.on_air_nodes(nets))

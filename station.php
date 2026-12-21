@@ -60,6 +60,22 @@ echo <<<HTML
   <div id="lanApplied"></div>
 </section>
 
+<section class="card st" id="dmrCard">
+  <h3>DMR hotspot</h3>
+  <p class="muted">Show a Pi-Star DMR hotspot on the Scan and Status pages: whether it's connected to BrandMeister, its
+  talkgroups and who was heard. JimScan only reads the hotspot's dashboard and BrandMeister's public information; nothing on
+  the hotspot changes.</p>
+  <label class="row"><input type="checkbox" id="dmrEnabled"> <b>Show the DMR hotspot</b></label>
+  <div class="row"><label>Pi-Star address <input type="text" id="dmrHost" size="30" spellcheck="false" autocapitalize="off"
+    placeholder="e.g. pi-star.local"></label> <button type="button" id="dmrTest">Test</button></div>
+  <div class="muted" id="dmrDetected"></div>
+  <div class="row"><label>BrandMeister hotspot ID <input type="text" id="dmrId" size="12" inputmode="numeric" spellcheck="false"
+    placeholder="e.g. 312345601"></label> <span class="muted">Test fills this in from the Pi-Star.</span></div>
+  <p class="muted">The address must be on your home network or tailnet: a name like <code>pi-star</code>, <code>pi-star.local</code>
+  or <code>pi-star.your-tailnet.ts.net</code>, or a private or Tailscale IP address.</p>
+  <div id="dmrProbe"></div>
+</section>
+
 <section class="card st" id="alertsCard">
   <h3>Alerts</h3>
   <p class="muted">Push notifications to your phone through <a href="https://ntfy.sh" target="_blank" rel="noopener">ntfy</a>

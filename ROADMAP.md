@@ -83,6 +83,61 @@ Where JimScan is headed, roughly in order. Each milestone ends with a **Done whe
 
 **Done when:** the Status page shows a week of temperature and registration at a glance, and the Nets page marks nets that didn't run.
 
+## v0.7: DMR hotspot status ✅ (built; tested on one Pi-Star 4.2.3)
+
+*Goal: see the station's Pi-Star DMR hotspot at a glance, next to the AllStar node.*
+
+**Status:** built and tested with fixtures copied from Pi-Star 4.2.3's real markup, and against a live Pi-Star on BrandMeister. Not yet tried: other Pi-Star versions, WPSD, or DMRGateway with several networks.
+
+- ✅ **Station page:** turn the hotspot on, enter the Pi-Star's address (suggested from the tailnet) and press **Test**, which finds the DMR ID and the BrandMeister hotspot ID and checks that BM knows it. The address must be on the home LAN or tailnet, the same rule in PHP and Python (`tests/settings.test.php`).
+- ✅ **Collector** (`tools/jimscan_dmr.py`): reads the Pi-Star's dashboard fragments every 30 s (modes, DMR network, modem, frequency, last heard, local RF), BrandMeister's API every 60 s (status, master, last heard, talkgroups), and BM's talkgroup names once a day. Read-only; nothing is installed on the hotspot.
+- ✅ **BrandMeister is the source of truth for talkgroups.** Pi-Star 4.2's own BM panel asks a retired API and shows "None" while talkgroups are linked.
+- ✅ **Scan page strip** above Connection Status: green / yellow / red, BM master, talkgroups with names, last heard, a live "▶ CALL on TG" while someone is transmitting. Tap for details.
+- ✅ **Status page card**, counted in the overall status.
+
+**Done when:** the Scan page shows the hotspot's master, talkgroups and last heard, and turns red within a minute when the Pi-Star or its BM link goes down.
+
+**Ground rule for everything DMR:** like the AllStar node, nothing changes the hotspot or its BrandMeister talkgroups unless a logged-in user with enough permission clicks it and confirms it, and every change is logged.
+
+## v0.8: Talkgroups (BrandMeister)
+
+*Goal: change talkgroups from JimScan instead of BM SelfCare.*
+
+- A BrandMeister API key, stored write-only in `secrets.ini` like the QRZ password.
+- A **DMR** page: add and remove static talkgroups (slot 0 on a simplex hotspot), drop dynamic ones, drop the auto-static one. Favorite talkgroups with names.
+- Every change asks first, needs Full permission and is logged to `/etc/jimscan/dmr.log`.
+
+**Done when:** a static talkgroup is added and removed from a phone, and the strip shows it within a minute.
+
+## v0.9: DMR history, alerts and logbook
+
+*Goal: the hotspot gets what the node already has. No new access is needed.*
+
+- History: Pi-Star reachable, BM connected and the linked talkgroup, every 5 minutes, plus talkgroup activity.
+- Alerts: "hotspot offline" and "lost BrandMeister", with the same once-on, once-off rules as the node's.
+- Logbook: **✎ Log** on a last-heard row, saved as ADIF `MODE=DIGITALVOICE SUBMODE=DMR` with the band from the hotspot's frequency.
+
+## v0.10: Hotspot control
+
+*Goal: restart or reboot the hotspot without SSHing in.*
+
+- JimScan makes its own SSH key. On the Pi-Star, `authorized_keys` pins it to one command (`/usr/local/sbin/jimscan-agent`), from JimScan's address only, with no shell, port forwarding or agent forwarding. The agent understands only `status`, `restart mmdvmhost|dmrgateway` and `reboot`.
+- The Station page walks through the one-time setup on the Pi-Star (`rpi-rw`, paste the key).
+- Pi-Star health on the Status page: temperature, disk, uptime, services, and the MMDVMHost log in UTC.
+- Check that `pistar-update` leaves the agent alone.
+
+## v0.11: Hotspot config
+
+*Goal: the few settings that matter, without Pi-Star's long config page. Riskiest, so last.*
+
+- Only a fixed list of fields: frequency, color code, BM master, latitude and longitude, and modes.
+- A diff and a confirmation before applying, a backup first, and validation (frequency inside the band and the modem's range).
+- After applying: if the DMR network isn't back within 60 s, the old config is restored by itself.
+
+## Maybe: a new name
+
+Once JimScan covers the DMR side too, "scan" undersells it. A rename would change the display name and the repo, and keep `/jimscan/` and `/etc/jimscan` working so bookmarks, home-screen icons and installs don't break.
+
 ## Ongoing: giving back to AllScan
 
 JimScan wouldn't exist without AllScan. Fixes that help every AllScan user should live there, not only here. We'll ask NR9V first whether he wants them, then send each as its own small pull request to [davidgsd/AllScan](https://github.com/davidgsd/AllScan):
@@ -100,6 +155,7 @@ Good ideas waiting for a reason or a volunteer:
 - More than one local node on the same Pi.
 - HTTPS through `tailscale serve`, for a trusted certificate on the tailnet.
 - EchoLink and DMR/BrandMeister bridge awareness, showing which talkgroup a bridged hub carries.
+- Other DMR networks (TGIF, FreeDMR) and WPSD, alongside BrandMeister and Pi-Star.
 - An in-browser web transceiver, to listen and talk from the phone.
 - Importing and updating net schedules from net directories, with a human review step.
 - Translations.

@@ -26,6 +26,8 @@ echo "== Data dir $DATA"
 install -d -o root -g www-data -m 2775 "$DATA" "$DATA/cache" "$DATA/cache/asl"
 # History database: written only by the collector (as root); the pages open it read-only
 install -d -o root -g root -m 755 "$DATA/history"
+# DMR hotspot: BrandMeister talkgroup names, refreshed daily by the collector
+install -d -o root -g root -m 755 "$DATA/cache/dmr"
 # Shared stats.allstarlink.org cache: written by the web pages and by the collector (as root)
 rm -rf "$DATA/cache/nodestats"   # replaced by cache/asl in v0.1.1
 [ -f "$DATA/secrets.ini" ] && chgrp www-data "$DATA/secrets.ini" && chmod 660 "$DATA/secrets.ini"
@@ -70,6 +72,7 @@ if [ -f "$SRC/tools/jimscan-collect.py" ]; then
   install -o root -g root -m 644 "$SRC/tools/jimscan_nets.py" /usr/local/lib/jimscan/jimscan_nets.py
   install -o root -g root -m 644 "$SRC/tools/jimscan_alerts.py" /usr/local/lib/jimscan/jimscan_alerts.py
   install -o root -g root -m 644 "$SRC/tools/jimscan_history.py" /usr/local/lib/jimscan/jimscan_history.py
+  install -o root -g root -m 644 "$SRC/tools/jimscan_dmr.py" /usr/local/lib/jimscan/jimscan_dmr.py
   install -o root -g root -m 644 "$SRC/tools/jimscan-collect.service" "$SRC/tools/jimscan-collect.timer" /etc/systemd/system/
   systemctl daemon-reload
   systemctl enable --now jimscan-collect.timer

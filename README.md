@@ -3,7 +3,7 @@
 **An AllStarLink node dashboard for the Raspberry Pi: scanning, net times, station status, a logbook and node commands in one phone-friendly page. Built in one long, slightly unhinged stretch of "okay, just one more feature."**
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
-![Version](https://img.shields.io/badge/version-0.6-informational)
+![Version](https://img.shields.io/badge/version-0.7-informational)
 [![CI](https://github.com/sinetec6969/jimscan/actions/workflows/ci.yml/badge.svg)](https://github.com/sinetec6969/jimscan/actions/workflows/ci.yml)
 ![Built on AllScan](https://img.shields.io/badge/built%20on-AllScan-green)
 ![Coffee](https://img.shields.io/badge/coffee-yes-brown)
@@ -51,6 +51,11 @@ Plus a health check of your favorites: which ones are active, quiet, or quietly 
 
 **Station** (Admin). Pick your radio interface from the USB chips that are actually plugged in (no more squinting at `lsusb`), plus the time zone, the services shown on Status, and which home networks may reach JimScan. Only private ranges are accepted, because exposing your node to the open internet at 3 AM is how stories start.
 
+**DMR hotspot** (new in v0.7). Got a Pi-Star on the side? A strip at the top of the Scan page shows it at a glance: connected to BrandMeister or not, which talkgroups are linked (static, dynamic, auto-static, with their names), who was just heard, and a live **▶ CALL on TG** while someone's talking. Tap it for the last-heard list, local RF, the modem and frequency. The Status page gets a DMR card too.
+- Talkgroups come straight from BrandMeister, because Pi-Star 4.2's own BrandMeister panel asks an API BM has retired and cheerfully says "None" while you're linked to three talkgroups. (I found this out the confusing way.)
+- It's read-only, and nothing is installed on the hotspot: JimScan reads the Pi-Star's dashboard over your LAN or tailnet. Turn it on and press **Test** on the Station page, and it finds the hotspot ID by itself.
+- Managing talkgroups and the hotspot from JimScan is next on the roadmap.
+
 **Alerts.** Push notifications through [ntfy](https://ntfy.sh) (free, no account) when:
 - the node drops its registration
 - the Pi runs hot or is short on power
@@ -64,11 +69,12 @@ You get one message when a problem starts and one when it clears, sent from the 
 
 ## Project status
 
-**v0.6, and honest about it.** It runs every day on one station, and every feature has automated tests that run on GitHub with each push (that green badge up top). What hasn't happened yet:
+**v0.7, and honest about it.** It runs every day on one station, and every feature has automated tests that run on GitHub with each push (that green badge up top). What hasn't happened yet:
 - an install on a brand-new Pi
 - a real auto-monitored net through a real daylight-saving change (the next US one is March 14, 2027)
 - a real QRZ Logbook upload, instead of one to a fake QRZ I set up to test against
 - other hardware: a Pi 4, other radio interfaces, or HamVOIP
+- a Pi-Star other than 4.2.3, or WPSD
 
 Expect rough edges, and please tell me about them. I'll probably be up.
 
@@ -87,7 +93,7 @@ The installer checks for what JimScan needs (and asks before installing anything
 
 See **[INSTALL.md](INSTALL.md)** for the details, permissions, updates and removal (yes, there's an uninstaller, and it asks before deleting your logbook).
 
-## The roadmap (finished, somehow)
+## The roadmap (finished, somehow, and then I found the DMR hotspot)
 
 Details for each milestone are in **[ROADMAP.md](ROADMAP.md)**.
 
@@ -97,6 +103,11 @@ Details for each milestone are in **[ROADMAP.md](ROADMAP.md)**.
 | **v0.4: Alerts and net auto-tune** ✅ | Phone notifications (node down, Pi too hot, "your net starts in 10 minutes"), and one click to monitor a net automatically when it starts |
 | **v0.5: Logbook upgrades** ✅ | Logging the actual station's call on hubs, upload to QRZ Logbook, LoTW export, and contact stats |
 | **v0.6: History and graphs** ✅ | Trends for temperature, links and registration, and which nets were busiest |
+| **v0.7: DMR hotspot status** ✅ | A Pi-Star strip on the Scan page: BrandMeister connection, talkgroups, last heard |
+| **v0.8: Talkgroups** | Add and drop BrandMeister talkgroups from JimScan |
+| **v0.9: DMR history, alerts and logbook** | Hotspot trends, "hotspot offline" alerts, log DMR contacts |
+| **v0.10: Hotspot control** | Restart the hotspot's services or reboot it, through a locked-down SSH key |
+| **v0.11: Hotspot config** | Frequency, color code, master, location, with automatic rollback |
 | **Ongoing: giving back** | Offering general fixes to AllScan as small pull requests |
 
 What's next is up to whoever shows up. Ideas are in the roadmap: more than one local node, HTTPS via `tailscale serve`, EchoLink and DMR bridge awareness. Or tell me what you want.

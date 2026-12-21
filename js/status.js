@@ -71,6 +71,9 @@
 			ts.ips ? ['Addresses', esc(ts.ips.join(', '))] : null,
 			['Devices online', ts.peers_total == null ? '-' : `${ts.peers_online} of ${ts.peers_total}`],
 		])));
+		// DMR hotspot (Pi-Star + BrandMeister; tools/jimscan_dmr.py)
+		if(s.dmr)
+			out.push(dmrCard(s.dmr));
 		// Internet
 		const il = net.dns && net.stats_api ? 'good' : 'bad';
 		out.push(card('Internet / ASL services', il, kv([
@@ -79,6 +82,33 @@
 			['Checked', net.checked ? `${dur(Math.round(Date.now() / 1000 - net.checked))} ago` : '-'],
 		])));
 		return out;
+	}
+
+	function dmrCard(d) {
+		const p = d.pistar || {}, b = d.bm || {}, names = d.tg_names || {};
+		const ago = t => t ? dur(Math.max(0, Math.round(Date.now() / 1000 - t))) + ' ago' : '-';
+		const tg = n => `TG ${esc(n)}` + (names[n] ? ` <span class="muted">${esc(names[n])}</span>` : '');
+		const tgs = [
+			...(b.auto_static ? [`${tg(b.auto_static)} (auto-static)`] : []),
+			...(b.dynamic || []).map(x => `${tg(x.tg)} (dynamic)`),
+			...(b.timed || []).map(x => `${tg(x.tg)} (timed)`),
+			...(b.static || []).map(x => `${tg(x.tg)} (static)`),
+		];
+		const h = (d.heard || [])[0];
+		const lvl = d.level || 'warn';
+		return card('DMR hotspot', lvl, kv([
+			['Pi-Star', p.reachable ? pill('good', `reachable${p.ms != null ? `, ${p.ms} ms` : ''}`) : pill('bad', p.error || 'unreachable')],
+			p.reachable ? ['DMR network', pill(p.dmr_net === 'on' ? 'good' : 'bad', p.dmr_net === 'on' ? 'connected' : 'down')] : null,
+			p.trx ? ['Modem', esc(p.trx)] : null,
+			p.tx_mhz ? ['Frequency', `${p.tx_mhz.toFixed(4)} MHz · CC${esc(p.cc ?? '?')}`] : null,
+			['BrandMeister', !d.hotspot_id ? '<span class="muted">no hotspot ID set</span>' : b.error ? pill('warn', b.error)
+				: `${esc(b.status_text || '?')}${b.master ? ` · master ${esc(b.master)}` : ''}`],
+			b.last_seen ? ['BM last heard it', ago(b.last_seen)] : null,
+			...tgs.map((t, i) => [i ? '' : 'Talkgroups', t]),
+			d.hotspot_id && !tgs.length && !b.error ? ['Talkgroups', '<span class="muted">none linked</span>'] : null,
+			h ? ['Last heard', `${esc(h.call)}${h.tg ? ` on TG ${esc(h.tg)}` : ''}, ${ago(h.at)}`] : null,
+			...(d.problems || []).map(x => ['', `<small class="muted">${esc(x)}</small>`]),
+		]));
 	}
 
 	async function loadStatus() {

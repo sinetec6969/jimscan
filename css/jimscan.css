@@ -228,3 +228,40 @@ svg.spark { vertical-align:middle; margin-left:6px; }
 .seg button { border:0; border-radius:0; margin:0; padding:4px 12px; }
 .seg button.on { background:var(--accent); color:#fff; }
 .histmark { padding:0 6px; min-width:1.2em; text-align:center; }
+
+/* DMR hotspot strip on the Scan page (include/Dmr.php, js/dmr.js) */
+details.dmrstrip { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+	margin:0 0 12px; padding:0 12px; box-shadow:var(--shadow); }
+details.dmrstrip > summary { cursor:pointer; list-style:none; display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px;
+	padding:8px 0; line-height:1.5; }
+details.dmrstrip > summary::-webkit-details-marker { display:none; }
+details.dmrstrip > summary::after { content:"\25BE"; margin-left:auto; color:var(--muted); transition:transform .15s; }
+details.dmrstrip[open] > summary::after { transform:rotate(180deg); }
+details.dmrstrip .dmrline { flex:1 1 auto; min-width:0; }
+details.dmrstrip .sep { color:var(--muted); margin:0 2px; }
+details.dmrstrip .tg { font-variant-numeric:tabular-nums; font-weight:600; }
+.dmrdot { width:10px; height:10px; border-radius:50%; flex:0 0 auto; background:var(--muted); }
+.dmrdot.good { background:var(--good); box-shadow:0 0 0 3px color-mix(in srgb, var(--good) 25%, transparent); }
+.dmrdot.warn { background:var(--warn); box-shadow:0 0 0 3px color-mix(in srgb, var(--warn) 25%, transparent); }
+.dmrdot.bad { background:var(--bad); box-shadow:0 0 0 3px color-mix(in srgb, var(--bad) 25%, transparent); }
+details.dmrstrip.onair { border-color:var(--good); }
+details.dmrstrip.onair .dmrdot { animation:dmrpulse 1.2s ease-in-out infinite; }
+@keyframes dmrpulse { 50% { box-shadow:0 0 0 7px color-mix(in srgb, var(--good) 5%, transparent); } }
+@media (prefers-reduced-motion: reduce) { details.dmrstrip.onair .dmrdot { animation:none; } }
+.dmrlive { color:var(--good); font-weight:700; }
+.dmrprob { color:var(--bad); }
+.dmrbody { border-top:1px solid var(--border); padding:4px 0 10px; }
+.dmrbody h4 { margin:10px 0 4px; font-size:12px; text-transform:uppercase; letter-spacing:.4px; color:var(--muted); }
+.dmrcols { display:grid; grid-template-columns:minmax(180px, 1fr) minmax(280px, 2fr) minmax(220px, 1.2fr); gap:4px 24px; }
+.dmrcols section { min-width:0; }
+.dmrbody table.list td, .dmrbody table.list th { padding:2px 8px 2px 0; font-size:13px; }
+.dmrbody tr.live td { color:var(--good); }
+.dmrbody .tglist { list-style:none; margin:0; padding:0; }
+.dmrbody .tglist li { margin:4px 0; display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 6px; }
+.dmrbody .tglist .pill { margin-left:auto; }
+.dmrbody .dmrproblems { list-style:none; margin:8px 0 0; padding:0; }
+.dmrbody .dmrproblems li { margin:4px 0; }
+.dmrbody .small, .card .small { font-size:12px; }
+.dmrbody .dmrlinks { margin:8px 0 0; }
+@media (max-width:900px) { .dmrcols { grid-template-columns:1fr 1fr; } .dmrcols section:nth-child(2) { grid-column:1 / -1; grid-row:2; } }
+@media (max-width:600px) { .dmrcols { grid-template-columns:1fr; } .dmrcols section:nth-child(2) { grid-row:auto; } }

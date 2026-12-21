@@ -23,7 +23,7 @@ function jimHead() {
 function jimAssetVer() {
 	global $wwwroot, $asdir;
 	$t = 0;
-	foreach(['css/jimscan.css', 'js/jimscan.js', 'css/main.css', 'js/main.js'] as $f)
+	foreach(['css/jimscan.css', 'js/jimscan.js', 'css/main.css', 'js/main.js', 'js/dmr.js'] as $f)
 		$t = max($t, (int)@filemtime("$wwwroot/$asdir/$f"));
 	return dechex($t ?: 1);
 }
@@ -335,3 +335,4 @@ function jimLogInit() {
 
 require_once(__DIR__ . '/SysCmds.php'); // Commands page helpers (jimCmdOk etc.)
 require_once(__DIR__ . '/JimSettings.php'); // Station settings (jimSettings, jimDisplayTz)
+require_once(__DIR__ . '/Dmr.php'); // DMR hotspot strip and probe
